@@ -36,7 +36,7 @@ a web interface, integration with CASE's publish gate, a scheduled review agent,
 ## Goals
 
 - Deterministic ID assignment: the same input gives the same IDs, in any process, at any time.
-- Every plan step carries `action_effect` `read-only` and a stop condition where it takes something apart.
+- Every plan step carries an `action_effect` (`read-only`, `changes` or `destructive`) and a stop condition where it takes something apart. A step that is not `read-only` is kept and shown with its gate; nothing is refused for it, and nothing here runs it.
 - Nothing required or refused: missing or strange input degrades with stated defaults and gap notes.
 - Nothing computed is stored: lifecycle state and trust status are derived on every read.
 - Indicators are stored defanged; a stored value that still looks live is a hard problem.
@@ -53,7 +53,7 @@ a web interface, integration with CASE's publish gate, a scheduled review agent,
 - A stored field that holds a computed value (state, trust, staleness).
 - A command that takes a path to a sample or reads one.
 - A refang command or any output that prints a live indicator.
-- A plan step whose `action_effect` is anything other than `read-only`.
+- A step that is not `read-only` shown without its gate word and the fixed sentence, or a gate stored in a file (it is computed on a read).
 
 ## 1. The records
 
@@ -87,10 +87,19 @@ An analysis plan for one file kind, stored as JSON. Fields:
 A plan record holds NO `state` field and NO `trust_status` field. Both are computed on every read (section 5).
 
 Every step in `identify`, `deconstruct`, `inspect`, `study`, `extract`, `classify` and `handling` has `action_effect`
-`read-only` (absent reads as `read-only`) and may carry `takes_apart` (true or false; 5.4). Any other `action_effect` word is
-read as not allowed in these slices: intake names it in the gap note `step <n> in section <name> has an action_effect that is not
-read-only: read as not allowed`, and the checker treats it as a HARD problem (S41), so a write that holds one is refused (exit 1,
-nothing written). No tool names, no command lines appear in any step text.
+one of the family words `read-only`, `changes`, `destructive`, and may carry `takes_apart` (true or false; 5.4). Owner ruling of
+2026-12-08: the owner will later run samples in a contained sandbox, where the honest label of a step is `changes`; refusing such
+plans would only push people to mislabel steps. So nothing is refused for an `action_effect`: an unknown word is kept and read as
+`destructive`, a missing one is read as `destructive` (unknown is cautious), each with a gap note (`step <n> in section <name> has
+an action_effect that is not a known word: read as destructive`; `step <n> in section <name> has no action_effect: read as
+destructive`). Every step that is not `read-only` is GATED, derived on every read and never stored: it carries the family gate word
+`approve` (for `changes`) or `two-person` (for `destructive`) and the fixed sentence `not a static step: needs a person's approval
+and an isolated analysis place that a person has confirmed; this library neither sets up nor checks that place`. `get` of a plan,
+the MCP tools and every export show the gate and the sentence beside the step, and a plan that holds any gated step is shown with
+the note `holds <N> step(s) that are not read-only`. An analysis record that follows such a plan is not refused; its answer carries
+the note `the plan it follows holds steps that are not read-only`. A stored `gate` or `gated` field on a step is a HARD problem
+(S61): it is computed, never stored. No tool names, no command lines appear in any step text. The library still runs nothing and
+never touches a sample.
 
 #### 1.1.1 The two hashes (one definition each)
 
@@ -318,7 +327,9 @@ because a sentence holds no at-sign (ruling 7 of the reconciliation). A gap note
 | `review_date is not a calendar date YYYY-MM-DD, read as not stated` | |
 | `replaces is not an ID of this kind, read as not stated` | |
 | `step <n> in section <name> is not a table or a text, read as empty` | |
-| `step <n> in section <name> has an action_effect that is not read-only: read as not allowed` | |
+| `step <n> in section <name> has an action_effect that is not a known word: read as destructive` | |
+| `step <n> in section <name> has no action_effect: read as destructive` | |
+| `<plan> version <N> section <name> step <n>: not read-only (<word>), gate <gate>` | derived on a read, one per gated step; the ruling's `<plan>@<version>` is written `<plan> version <N>`, as every gap is (ruling 7: a sentence holds no at-sign) |
 | `plan section <name> is not a list of steps, read as empty` | |
 | `sample is not a table, read as not stated` | |
 | `sample sha256 is not a SHA-256, read as not stated`; `sample size is not a whole number, read as not stated`; `sample file_kind is not a plan ID, read as not stated` | |
@@ -483,7 +494,7 @@ Each section is an ordered list of steps. Each step holds:
 - `stop_condition`: where the step takes something apart, a depth or count limit in words; null for read-only steps.
 - `record`: what to record from this step, in words; null when nothing is recorded.
 
-Every step has `action_effect` `read-only`. No tool names, no command lines.
+Every step has an `action_effect`: `read-only`, `changes` or `destructive` (1.1). A step that is not `read-only` is shown with its derived gate. No tool names, no command lines.
 
 ### 5.4 Stop conditions
 
@@ -803,7 +814,9 @@ S37. Hashes recompute from the stored records.
 S38. A model's content is labelled `suggested` and never replaces a person's content.
 S39. `dissect export` never writes into the private overlay or any library; it only prints.
 S40. No command takes a path to a sample or reads one.
-S41. Every plan step has `action_effect` `read-only`; any other word is reported.
+S41. Every plan step has an `action_effect`; a step that is not `read-only` is kept, reported as a gap and gated, never refused (owner ruling 2026-12-08). A step text shaped like a command line is a note.
+S61. A stored `gate` or `gated` field on a plan step is a hard problem: the gate is computed on a read, never stored.
+S62. A step that is not `read-only` is never shown without its gate word (`approve` for `changes`, `two-person` for `destructive`) and the fixed sentence.
 S42. A stored indicator value that still looks live is a hard problem.
 S43. No output ever prints a live indicator form.
 S44. There is no refang command.
@@ -829,7 +842,7 @@ S60. A stated decision is always shown with the word "stated" and the sentence t
 ### Independent checker
 
 An independent checker is written by a different author than the builder. It reads the design and the invariants
-(S01–S60) and checks that the implementation satisfies each one. The checker imports neither the package nor the
+(S01–S62) and checks that the implementation satisfies each one. The checker imports neither the package nor the
 builder's test code. It is `dissectlib/lint.py`; the library calls it (`dissect check`, and before every write: a
 write that would ADD a hard problem to the folder is refused with exit 1, the checker's reasons in the answer,
 nothing written).
@@ -862,7 +875,7 @@ with no step).
 Each scenario, once its steps have run, is judged by the checker (no hard problem, every answer through
 `check_answer`, every export through `check_findings`) and then broken on a copy at least eight ways (a decision
 naming a missing record, a decision of the wrong kind of target, a stored `state`, a replaces cycle, a hash that
-does not recompute, a live indicator value, a plan step with `action_effect` not `read-only`, a refang command):
+does not recompute, a live indicator value, a stored `gate` on a plan step, the gate word or the fixed sentence removed from a shown step, a destructive step shown with `approve`, a refang command):
 the checker must refuse every break.
 
 ### Bounds
@@ -959,7 +972,7 @@ wrong (docs/decisions.md, "Rulings of the reconciliation"). Where a row and an o
 | 7 | Exits of `add` (B7) | Some readable and some not, a cut, or a file refused: 3; none readable: 2; readable files all refused (a duplicate, a cycle, the checker): 1; a gap note is content (0). |
 | 8 | Unreadable (B8) | Not a regular file, a link, over 100,000 bytes, not UTF-8, a control character, not TOML or JSON, not a table, another schema; a stored file over 1 MiB, not JSON, of the wrong schema or named otherwise is left out with a note (3). |
 | 9 | Dry run (B9) | Without `--data` a writing command writes nothing (`written: false`); with `--data` the folder must exist (2). |
-| 10 | Steps (B10, C10, C11, C12) | `takes_apart` (true or false), else the section (`deconstruct`, `extract`); a step with no stop condition is a gap once per section. `action_effect` other than `read-only` is a HARD problem (S41): intake says the gap, the checker refuses the write, a shipped example holds none. A command shape in a step is a note only. The checker was wrong to judge by words; the library was wrong to keep such a step; the shipped example was wrong to hold one. |
+| 10 | Steps (B10, C10, C11, C12) | `takes_apart` (true or false), else the section (`deconstruct`, `extract`); a step with no stop condition is a gap once per section. `action_effect` other than `read-only` is kept and gated (S41, S61, S62; owner ruling 2026-12-08, which replaced the earlier hard problem): intake says the gap, nothing is refused, one shipped example plan holds a `changes` and a `destructive` step to show the gate. A command shape in a step is a note only. The checker was wrong to judge by words. |
 | 11 | The defanging rule (B11, C14, C15, C16) | 4.3 with: the scheme rewritten wherever `://` follows it; a value read as NFKC with format and control characters removed first; only ASCII `[.]` and `[@]` are defanged forms; a type word is lower-cased, an unknown type takes the text rule, a case or space variant is judged by both rows; a placeholder `[withheld: <class>]` of one of the seven classes is not a mismatch. The library was wrong not to fold before the rule. |
 | 12 | The at-sign of `<id>@<version>` (B12, C17) | Exempt only in an ID-shaped field or an ID column of an output, by exact shape; in a sentence, a note, a text form, an MCP text, a gap or a catalogue title it is `[@]`. |
 | 13 | The danger screen (B13) | A module (`dissectlib/danger.py`); stored text is not screened, every text is screened when shown; IDs, dates, techniques and 32, 40 and 64 digit hex are never withheld. |

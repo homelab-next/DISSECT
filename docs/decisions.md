@@ -9,7 +9,7 @@ Date: 2026-12-08. These override the outline where they differ. The design (docs
 - These slices are STATIC analysis only. Observing a sample by running it is deferred entirely: no plan section, record field or command for it.
 - Records. Versioned content, written once as `<id>@<version>` (integer version; highest live): `dissect-plan/1` (ID `fk.<slug>`, one per FILE
   KIND): sections `identify`, `deconstruct`, `inspect`, `study`, `extract`, `classify`, `handling`; each an ordered list of steps in words; every step
-  has `action_effect` `read-only` (any other word is read as not allowed in these slices and reported), a stop condition where it takes something
+  has an `action_effect` (`read-only`, `changes` or `destructive`; a step that is not read-only is kept and gated, see the owner ruling of 2026-12-08), a stop condition where it takes something
   apart (a depth or count limit in words), and what to record; NO tool names, NO command lines. `dissect-label/1` (IDs `cap.<slug>` a capability,
   `fam.<slug>` a family, `kind.<slug>` a file kind): definition, naming rule, related ATT&CK technique IDs (tags only), how a new label is proposed.
   Written once, numbered: `dissect-record/1` (ID `ANL-NNNN`): `sample` (`sha256`, `size`, `file_kind`), the plan `<id>@<version>` followed, findings
@@ -76,8 +76,7 @@ the design alone by another author) were merged. Built and tested one by one in 
 Further disagreements found by judging, and who was wrong (all built, each with a test):
 
 - The decision word: `accept` (decisions.md says a person accepts); the checker and the design's `approve` were wrong.
-- `action_effect` other than `read-only` is a hard problem, so the write is refused (the library kept it with a gap; the shipped
-  `fk.portable-document` example held one: wrong). Intake still names the gap in a dry run.
+- `action_effect` other than `read-only` was a hard problem and the write was refused; REPLACED by the owner ruling of 2026-12-08 below.
 - Which step takes something apart: the `takes_apart` flag, else the sections `deconstruct` and `extract`; the checker's word list was wrong.
 - A sample or embedded field not stated is null (a gap); the checker called it hard: wrong. A value present with another shape stays hard.
 - `reference_checks[].catalogue` is null or `{library, version, content_sha256}` (the sibling libraries' row): the checker was wrong.
@@ -90,3 +89,24 @@ Further disagreements found by judging, and who was wrong (all built, each with 
 - A stored list of gap notes is at most 20; a gap the cut left out is still derived on a read.
 - Over a damaged folder (a file edited by hand) the two sides read a damaged file differently, so the tests compare only the envelope,
   no live form, no traceback and no machine path there.
+
+## Owner ruling 2026-12-08: steps that are not read-only are kept and gated
+
+This REPLACES the earlier rule that a plan step whose `action_effect` is not `read-only` is a hard problem and the write is refused. The owner
+will later run samples in a contained sandbox, where the honest label of a step is `changes`; refusing such plans would only push people to
+mislabel steps.
+
+1. A step may carry any `action_effect` of the family vocabulary: `read-only`, `changes`, `destructive`. An unknown word is kept and read as
+   `destructive` with a note; a missing one is read as `destructive` with a gap note (unknown is cautious).
+2. Nothing is refused for it: the plan is stored.
+3. Every step that is not `read-only` is DERIVED on read (never stored) as `gated`: the gate word is `approve` for `changes` and `two-person`
+   for `destructive`, with the fixed sentence "not a static step: needs a person's approval and an isolated analysis place that a person has
+   confirmed; this library neither sets up nor checks that place". `get` of a plan, the MCP tools and every export show the gate and the
+   sentence beside the step; a plan that holds any gated step carries the note "holds <N> step(s) that are not read-only".
+4. `gaps` lists each gated step: "<plan> version <N> section <name> step <n>: not read-only (<word>), gate <gate>". The ruling wrote the plan as
+   `<plan>@<version>`; a gap is a sentence and a sentence holds no at-sign (ruling 7 of the reconciliation), so the version is said in words.
+5. An analysis record that follows a plan with gated steps is not refused; its answer carries the note "the plan it follows holds steps that
+   are not read-only".
+6. The library still runs nothing and never touches a sample. The checker (`dissectlib/lint.py`, still independent) no longer treats such a
+   step as a hard problem (S41); a stored `gate` or `gated` field is hard (S61); an output that shows a non-read-only step without its gate
+   word and the fixed sentence is refused (S62). The shipped example plans are read-only except one invented plan, `fk.sealed-package`.

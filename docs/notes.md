@@ -65,7 +65,9 @@ file or printed document can show is proved elsewhere, as written in the last co
 | S38 | records, findings | a model's record has the derived state `suggested`; in a findings document every indicator, technique and label comes from a stored record, and a model's record is labelled `suggested` |
 | S39 | findings | the findings document is a print; that nothing is written into another library is not checkable. For `--for detect` (the document's `library`, or `target=`) nothing is shaped like a rule |
 | S40 | records, findings | a sample is `sha256`, `size`, `file_kind` and nothing else; any key naming content or a place (`path`, `bytes`, `content`, `base64`, `url`, `location`, `payload` ...) anywhere is hard; that no command takes a sample path is a code scan in the library's tests |
-| S41 | records | every plan step has `action_effect` `read-only` (absent reads as read-only); any other word is hard. A step text shaped like a command line is a note |
+| S41 | records | a plan step with an `action_effect` other than `read-only` is no problem (owner ruling 2026-12-08: kept, gated, listed as a gap); a missing or unknown word reads as `destructive`; an `action_effect` that is not text is a schema problem. A step text shaped like a command line is a note |
+| S61 | records | a stored `gate` or `gated` on a plan step is hard: the gate is computed on a read, never stored |
+| S62 | answer, findings | a shown step that is not `read-only` (a table with `text` and `action_effect`, or an `action_effect:` line of a text) is beside its gate word (`approve` for `changes`, `two-person` otherwise) and the fixed sentence, else hard |
 | S42 | records | every indicator value not live for its type (design 4.3); every other string (finding statements, `found_in`, plan text, labels, authors) free of a live scheme and a bare at-sign |
 | S43 | answer, findings | every string free of a live scheme and a bare at-sign; every table with `type` and `value` free of a value live for its type |
 | S44 | answer (part) | a listed command named `refang` is refused; that no such code exists is a code scan in the library's tests |
