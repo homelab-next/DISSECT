@@ -79,12 +79,12 @@ def derive(store, as_of=None, accept_by=None):
     candidates = {}
     for ident, decision in sorted(store.entries["decision"].items()):
         f = decision.fields
-        key = f.get("target")
+        key = f.get("target") if isinstance(f.get("target"), str) else None
         out.decisions_of.setdefault(key, []).append(ident)
         target = None
         for kind in ("plan", "label", "record"):
             target = target or store.entries[kind].get(key)
-        word, date = f.get("decision"), f.get("date")
+        word, date = f.get("decision") if isinstance(f.get("decision"), str) else None, f.get("date")
         if target is None:
             out.standing[ident] = "orphan"
         elif word not in DECISION_WORDS or not text.is_date(date):

@@ -117,7 +117,7 @@ def get(library, ident, section=None, snaps=None):
     extra, stale, related, staleness = [], False, [], "not-applicable"
     if item.kind == "decision":
         for kind in ("plan", "label", "record"):
-            target = library.store.entries[kind].get(found.fields.get("target"))
+            target = library.store.entries[kind].get(found.fields.get("target")) if isinstance(found.fields.get("target"), str) else None
             if target is not None:
                 related.append({"id": target.key, "kind": kind, "word": derived.state[target.key]})
         if found.fields.get("decision") in ("accept", "reject"):
@@ -223,7 +223,8 @@ def gaps(library, limit=None, snaps=None):
     for entry in library.entries():
         if library.derived.superseded(entry.key):
             continue
-        lines = list(dict.fromkeys([*(entry.fields.get("gap_notes") or []), *gap_lines(library.store, library.derived, entry)]))
+        held = entry.fields.get("gap_notes")
+        lines = list(dict.fromkeys([*(held if isinstance(held, list) else []), *gap_lines(library.store, library.derived, entry)]))
         word, said = _stale(snaps, entry)
         if word == "stale":
             lines.append(f"{entry.key}: {said}")

@@ -8,7 +8,7 @@ import re
 
 from . import canon, safefile, text
 from .model import (DECISION, DECISION_ID, FILES_CAP, KEYS, LABEL, LABEL_ID, LABEL_PREFIXES, PLAN, PLAN_ID, RECORD, RECORD_ID,
-                    COMPUTED, SCHEMA_OF, STORED_BYTES)
+                    COMPUTED, SCHEMA_OF, SECTIONS, STORED_BYTES)
 
 FOLDERS = (("plans", "plan"), ("labels", "label"), ("records", "record"), ("decisions", "decision"))
 NAME = {"plan": re.compile(rf"({PLAN_ID})@([0-9]{{1,6}})\.json"), "label": re.compile(rf"({LABEL_ID})@([0-9]{{1,6}})\.json"),
@@ -84,6 +84,67 @@ class Store:
         return max((int(i.split("-")[1]) for i in table), default=0)
 
 
+def too_deep(value, limit=30):
+    """Whether a parsed value nests deeper than limit (looked at without recursion)."""
+    stack = [(value, 0)]
+    while stack:
+        inner, depth = stack.pop()
+        if isinstance(inner, (dict, list)):
+            if depth >= limit:
+                return True
+            stack.extend((v, depth + 1) for v in (inner.values() if isinstance(inner, dict) else inner))
+    return False
+
+
+def _str(value):
+    return value if isinstance(value, str) else None
+
+
+def _int(value):
+    return value if type(value) is int else None
+
+
+def _strings(value):
+    return [v for v in value if isinstance(v, str)] if isinstance(value, list) else []
+
+
+def _tables(value, shape):
+    return [{k: fn(v.get(k)) for k, fn in shape.items()} for v in value if isinstance(v, dict)] if isinstance(value, list) else []
+
+
+def _table(value, shape):
+    return {k: fn(value.get(k)) for k, fn in shape.items()} if isinstance(value, dict) else None
+
+
+def _bool(value):
+    return value if type(value) is bool else None
+
+
+STEP = {"text": _str, "stop_condition": _str, "record": _str, "action_effect": _str, "takes_apart": _bool}
+CHECK = {"reference": _str, "checked": _bool, "catalogue": lambda v: _table(v, {"library": _str, "version": _str, "content_sha256": _str}),
+         "item_sha256": _str, "reason": _str}
+COMMON = {"replaces": _str, "review_date": _str, "created": _str, "content_hash": _str, "id": _str, "schema": _str,
+          "references": _strings, "defaults": _strings, "gap_notes": _strings, "reference_checks": lambda v: _tables(v, CHECK)}
+SHAPES = {
+    "plan": {**COMMON, "version": _int, "title": _str, "summary": _str,
+             **{name: (lambda v: _tables(v, STEP)) for name in SECTIONS}},
+    "label": {**COMMON, "version": _int, "definition": _str, "naming_rule": _str, "proposal": _str, "techniques": _strings},
+    "record": {**COMMON, "plan_ref": _str, "by": _str, "by_model": _bool,
+               "sample": lambda v: _table(v, {"sha256": _str, "size": _int, "file_kind": _str}),
+               "findings": lambda v: _tables(v, {"section": _str, "text": _str}),
+               "indicators": lambda v: _tables(v, {"type": _str, "value": _str, "found_in": _str, "confidence": _str}),
+               "embedded": lambda v: _tables(v, {"sha256": _str, "size": _int}),
+               "classification": lambda v: _table(v, {"labels": _strings, "techniques": _strings, "confidence": _str, "would_change": _str})},
+    "decision": {"schema": _str, "id": _str, "target": _str, "target_sha256": _str, "decision": _str, "by": _str, "date": _str, "reason": _str},
+}
+
+
+def conform(kind, fields):
+    """The fields of a stored file with every value of a wrong type read as empty (a person edited a file by hand): a text where
+    a list was, a number where a table was. The keys the schema defines only; the hash was made of the stored form, not this."""
+    return {k: fn(fields.get(k)) for k, fn in SHAPES[kind].items() if k in fields}
+
+
 def _damaged(store, rel, why):
     store.notes.append(f"{text.shown(rel, 120)[0]}: {why}, so it is left out")
 
@@ -99,12 +160,14 @@ def _entry(store, kind, rel, name, private):
         return _damaged(store, rel[1], "is not JSON")
     if not isinstance(fields, dict) or fields.get("schema") != SCHEMAS[kind]:
         return _damaged(store, rel[1], "is not a table of the schema its folder holds")
+    if too_deep(fields):
+        return _damaged(store, rel[1], "is nested too deeply")
     ident, version = found.group(1), int(found.group(2)) if kind in ("plan", "label") else None
     if fields.get("id") != ident or (version is not None and fields.get("version") != version):
         return _damaged(store, rel[1], "says an ID or version that is not its file name")
     try:
         entry = Entry(kind, ident, version, fields, rel[1], private)
-    except ValueError:
+    except (ValueError, RecursionError):
         return _damaged(store, rel[1], "holds a number that cannot be hashed")
     if kind != "decision" and fields.get("content_hash") != entry.sha:
         store.notes.append(f"{entry.key}: the content_hash does not recompute from the stored record")
@@ -114,6 +177,10 @@ def _entry(store, kind, rel, name, private):
         store.notes.append(f"{entry.key}: holds {len(extra)} key{'s' if len(extra) > 1 else ''} the schema does not define"
                            + (", some of them computed ones that are never stored (ignored)" if computed else " (ignored)"))
     entry.text = body
+    tidy = conform(kind, fields)
+    if tidy != {k: fields[k] for k in tidy}:
+        store.notes.append(f"{entry.key}: holds a value of a wrong type, read as empty")
+        entry.fields = {**fields, **tidy}
     return entry
 
 

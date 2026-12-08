@@ -243,6 +243,12 @@ class Files(Base):
         self.assertEqual(code, 0)
         self.assertEqual(self.stored("labels/fam.exampleware@1.json")["created"], "2026-03-04")
 
+    def test_a_toml_file_may_start_with_a_table_header(self):
+        toml = '[sample]\nsha256 = "' + SHA + '"\nsize = 3\nfile_kind = "fk.script"\n\n[[findings]]\nsection = "identify"\ntext = "t"\n'
+        code, document, _ = self.add(toml)
+        self.assertEqual(code, 0)
+        self.assertEqual(self.stored("records/ANL-0001.json")["sample"]["size"], 3)
+
     def test_a_file_that_is_not_ours_is_unreadable_and_the_rest_is_stored_exit_3(self):
         code, document, _ = self.add(label(), "not = [valid", [1, 2], {"schema": "something-else/1"}, {"schema": "dissect-decision/1"})
         self.assertEqual(code, 3)

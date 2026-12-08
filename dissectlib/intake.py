@@ -91,14 +91,18 @@ def parse(path):
         body = safefile.read_record_file(path, INTAKE_BYTES)
     except safefile.Unreadable as bad:
         raise Unreadable(str(bad)) from None
-    stripped = body.lstrip("﻿ \t\r\n")
-    try:
-        if stripped.startswith(("{", "[")):
+    stripped = body.lstrip("\ufeff \t\r\n")
+    table = None
+    if stripped.startswith(("{", "[")):
+        try:
             table = canon.loads(stripped)
-        else:
-            table = tomllib.loads(body.lstrip("﻿"))
-    except (ValueError, RecursionError, tomllib.TOMLDecodeError):
-        raise Unreadable("is not valid TOML or JSON") from None
+        except (ValueError, RecursionError):
+            table = None                    # a TOML file may start with a table header: read it as TOML next
+    if table is None:
+        try:
+            table = tomllib.loads(body.lstrip("\ufeff"))
+        except (ValueError, RecursionError, tomllib.TOMLDecodeError):
+            raise Unreadable("is not valid TOML or JSON") from None
     if not isinstance(table, dict):
         raise Unreadable("is not a table")
     return table

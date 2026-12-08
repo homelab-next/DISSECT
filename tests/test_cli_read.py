@@ -153,6 +153,36 @@ class Damaged(unittest.TestCase):
         self.assertIn("is not a name of the library's own", text)
         self.assertIn("larger than", text)
 
+    def test_a_stored_file_nested_very_deeply_or_holding_a_float_is_left_out_not_a_traceback(self):
+        root = tmp(self)
+        data = root / "data"
+        data.mkdir()
+        inproc(["add", write(root, "r.json", record()), "--date", "2026-01-02", "--data", data])
+        stored = json.loads((data / "records" / "ANL-0001.json").read_text(encoding="utf-8"))
+        deep = "[" * 900 + "]" * 900
+        for body in (json.dumps({**stored, "by": 0.5}), json.dumps(stored)[:-1] + ', "x": ' + deep + "}"):
+            write(data, "records/ANL-0002.json", body)
+            code, document, err = inproc(["list", "--data", data])
+            self.assertEqual(code, 3)
+            self.assertNotIn("Traceback", err)
+            self.assertEqual(document["data"]["total"], 1)
+
+    def test_a_hand_made_decision_with_odd_types_is_served_and_counts_for_nothing(self):
+        root = tmp(self)
+        data = root / "data"
+        data.mkdir()
+        inproc(["add", write(root, "r.json", record()), "--date", "2026-01-02", "--data", data])
+        for number, odd in enumerate(({"target": ["ANL-0001"]}, {"decision": {"a": 1}}, {"date": 5}, {"by": None, "reason": [1]},
+                                      {"target_sha256": 7}), 1):
+            fields = {"schema": "dissect-decision/1", "id": f"DEC-{number:04d}", "target": "ANL-0001", "target_sha256": "0" * 64,
+                      "decision": "accept", "by": "A", "date": "2026-01-03", "reason": None, **odd}
+            write(data, f"decisions/DEC-{number:04d}.json", fields)
+        for argv in (["list"], ["get", "ANL-0001"], ["get", "DEC-0001"], ["get", "DEC-0002"], ["gaps"], ["export", "--for", "detect"], ["catalogue"]):
+            code, document, err = inproc([*argv, "--data", data]) if argv[0] != "catalogue" else (0, {}, "")
+            self.assertIn(code, (0, 3), argv)
+            self.assertNotIn("Traceback", err)
+        self.assertEqual(inproc(["get", "ANL-0001", "--data", data])[1]["data"]["state"], "draft")
+
     def test_a_record_over_one_mebibyte_is_unreadable(self):
         root = tmp(self)
         data = root / "data"

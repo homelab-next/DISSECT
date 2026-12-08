@@ -84,3 +84,8 @@ a stored record over 1 MiB is unreadable, every write goes through the checker's
 23. **MCP.** `dissect_export` takes `audience` (the word `for` is a keyword, and `target` is a banned name); no tool takes `data`,
     `context`, a path, a name or a reason.
 24. **Exit 3 for a stale reference** and for a snapshot that cannot be read; staleness is never assumed fresh.
+25. **A stored file edited by hand.** The hashes are made of the stored form. After that every value of a wrong type is read as empty (a
+    text where a list was, a number where a table was) with the note `<key>: holds a value of a wrong type, read as empty`
+    (exit 3); a file nested more than 30 levels deep or holding a number that cannot be hashed is left out as damaged. A key the schema does
+    not define is a note and is ignored. A TOML file may begin with a table header: a file that starts with `{` or `[` is tried as JSON
+    and then as TOML.

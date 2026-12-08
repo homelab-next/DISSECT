@@ -19,6 +19,10 @@ TITLES = {"summary": "Summary", "references": "References", "gaps": "Gaps and de
 ALL_SECTIONS = tuple(sorted({s for names in SECTION_NAMES.values() for s in names}))
 
 
+def _list(value):
+    return value if isinstance(value, list) else []
+
+
 class Shown:
     """Reads texts as lines and keeps the notes that say what was cut or withheld. A note is said once."""
 
@@ -187,7 +191,7 @@ def sections(entry, derived, shown, extra_gaps=()):
     refs = _reference_lines(shown, ident, f.get("reference_checks"))
     if refs:
         out["references"] = refs
-    for name, items in (("gap", [*(f.get("gap_notes") or []), *extra_gaps]), ("default", f.get("defaults") or [])):
+    for name, items in (("gap", [*_list(f.get("gap_notes")), *extra_gaps]), ("default", _list(f.get("defaults")))):
         for item in shown.lines(items, f"{name}s of {ident}"):
             out.setdefault("gaps", []).append(f"{name}: {item}")
     return {name: out[name] for name in SECTION_NAMES[kind] if name in out}

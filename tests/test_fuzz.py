@@ -25,6 +25,7 @@ SEEDS = int(os.environ.get("DISSECT_FUZZ", "12"))
 START = int(os.environ.get("DISSECT_FUZZ_START", "0"))
 SHARES = collections.Counter()
 SNAPS = ["--catalogue", str(CATALOGUES / "detect-example.json")]
+SNAPS_TWO = SNAPS + ["--catalogue", str(CATALOGUES / "hunt-example.json")]
 
 
 def text_run(argv):
@@ -208,6 +209,38 @@ class Fuzz(unittest.TestCase):
                 finally:
                     release(root)
         self.assertGreaterEqual(failed, 4)
+
+    def test_hand_damaged_stored_files_never_give_a_traceback(self):
+        """Every key of every shipped example file, set to junk in turn (a person edited a file by hand): every read is served, exit 0 or 3."""
+        from .support import EXAMPLES, replace_tree
+        rng = random.Random(3)
+        work = tmp()
+        try:
+            junk = [None, 5, True, "x", "", [], {}, [1, "a", None], {"a": [1]}, 2.5, "[withheld: x]", ["a"] * 300, "\u202e" + "x" * 2000]
+            targets = [p for sub in ("plans", "labels", "records", "decisions") for p in sorted((EXAMPLES / sub).iterdir())]
+            for number in range(int(os.environ.get("DISSECT_FUZZ_DAMAGE", "100"))):
+                path = rng.choice(targets)
+                data = work / f"d{number % 3}"
+                replace_tree(EXAMPLES, data)
+                doc = json.loads((data / path.relative_to(EXAMPLES)).read_text(encoding="utf-8"))
+                for key in rng.sample(sorted(doc), min(len(doc), rng.randint(1, 3))):
+                    doc[key] = rng.choice(junk)
+                if rng.random() < 0.2 and isinstance(doc.get("sample"), dict):
+                    doc["sample"][rng.choice(["sha256", "size", "file_kind"])] = rng.choice(junk)
+                if rng.random() < 0.3 and isinstance(doc.get("indicators"), list) and doc["indicators"]:
+                    doc["indicators"][0] = rng.choice(junk + [{"type": rng.choice(junk) if False else "url", "value": rng.choice(junk)}])
+                (data / path.relative_to(EXAMPLES)).write_text(json.dumps(doc, allow_nan=False) if all(not isinstance(v, float) for v in doc.values()) else json.dumps(doc), encoding="utf-8")
+                for argv in (["list"], ["gaps", "--as-of", "2026-06-01"], ["export", "--for", "detect"], ["get", path.stem.split("@")[0]], ["get", "ANL-0002"]):
+                    code, document, err = inproc([*argv, "--data", data, *SNAPS_TWO])
+                    self.assertIn(code, (0, 2, 3), (number, argv, str(document)[:300]))
+                    self.assertNotIn("Traceback", err, (number, argv))
+                    if document.get("ok") is False:
+                        self.assertNotEqual(document["error"]["code"], "internal", (number, argv))
+                code, out, err = text_run(["catalogue", "--data", data])
+                self.assertIn(code, (0, 3))
+                self.assertNotIn("Traceback", err)
+        finally:
+            release(work)
 
     def test_the_arguments_alone_never_give_a_traceback(self):
         rng = random.Random(99)

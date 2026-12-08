@@ -108,7 +108,10 @@ class Snapshots:
         """(`fresh`, `stale`, `not-known` or `not-applicable`, the note that says it or None) of a record's fields: a
         checked reference is stale when the snapshot holds its item with another hash, or no longer holds it (design 2.6).
         With several checked references the worst one gives the word and the notes are joined."""
-        rows = [row for row in record.get("reference_checks") or [] if row["checked"]]
+        held = record.get("reference_checks")
+        rows = [row for row in (held if isinstance(held, list) else []) if isinstance(row, dict) and row.get("checked") is True
+                and isinstance(row.get("catalogue"), dict) and isinstance(row["catalogue"].get("library"), str)
+                and isinstance(row.get("reference"), str)]
         if not rows:
             return "not-applicable", None
         order, worst, said = {"fresh": 0, "not-known": 1, "stale": 2}, "fresh", []
