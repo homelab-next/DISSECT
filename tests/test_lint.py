@@ -855,13 +855,13 @@ class Answer(Base):
 
 # ---- findings ---------------------------------------------------------------------------------------------------------
 
-def findings_doc(recs, target="hunt", as_of="2026-12-08"):
+def findings_doc(recs, target="hunt", as_of="2026-12-08", also=()):
     rs = copy.deepcopy(recs["records"])
     out = {"schema": "dissect-findings/1", "library": target, "version": "0.1.0", "generated": as_of, "as_of": as_of,
            "records": [], "indicators": [], "techniques": [], "labels": []}
     states = {"ANL-0001": ("accepted-stated", "stated"), "ANL-0002": ("accepted-stated", "stated"),
-              "ANL-0003": ("suggested", "suggested"), "ANL-0007": ("rejected-stated", "draft"),
-              "ANL-0008": ("draft", "draft")}
+              "ANL-0003": ("suggested", "suggested"), "ANL-0008": ("draft", "draft")}
+    states.update({rid: ("rejected-stated", "draft") for rid in also})       # an export leaves a rejected record out
     for rid, (state, mark) in states.items():
         r = rs[rid]
         out["records"].append({"id": rid, "sample": r["sample"], "plan_ref": r["plan_ref"], "indicators": r["indicators"],
@@ -874,7 +874,7 @@ def findings_doc(recs, target="hunt", as_of="2026-12-08"):
                 out["techniques"].append({"technique": t, "record_id": rid, "confidence": c["confidence"], "state": state,
                                           "label": mark})
             for lab in c["labels"]:
-                out["labels"].append({"label": lab, "record_id": rid, "state": state, "marking": mark})
+                out["labels"].append({"label_id": lab, "record_id": rid, "state": state, "label": mark})
     return out
 
 
@@ -889,6 +889,12 @@ class Findings(Base):
         if change:
             change(d)
         return lint.check_findings(d, self.path, **kw)
+
+    def test_a_rejected_or_superseded_record_in_an_export_is_refused(self):
+        d = findings_doc(self.recs, also=("ANL-0007",))
+        self.assertTrue([p for p in lint.check_findings(d, self.path, as_of="2026-12-08") if "leaves rejected and superseded" in p])
+        d = findings_doc(self.recs, also=("ANL-0004",))      # superseded
+        self.assertTrue([p for p in lint.check_findings(d, self.path, as_of="2026-12-08") if "leaves rejected and superseded" in p])
 
     def test_a_good_document_is_clean_for_every_neighbour(self):
         for target in ("detect", "hunt", "clear", "publish"):
@@ -937,7 +943,7 @@ class Findings(Base):
         self.assertIn("S38", codes(self.chk(lambda d: d["techniques"][0].__setitem__("confidence", "high"))))
 
     def test_only_an_accepted_stated_record_is_marked_stated(self):
-        for rid in ("ANL-0003", "ANL-0007", "ANL-0008"):
+        for rid in ("ANL-0003", "ANL-0008"):
             with self.subTest(rid):
                 def put(d, rid=rid):
                     for sec in ("records", "indicators"):

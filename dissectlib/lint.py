@@ -1550,6 +1550,8 @@ def check_findings(document, path, as_of=None, target=None):
 
 def _entry_state(m, node, e, add, rid):
     derived = m.state(node)
+    if derived in ("rejected-stated", "superseded"):
+        add(f"S38 {rid} is {derived}: an export leaves rejected and superseded records out and counts them")
     if "state" in e and e["state"] != derived:
         add(f"S09 {rid} is shown as {e['state']}, derived {derived}")
     mark = _marking(e)

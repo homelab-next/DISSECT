@@ -16,12 +16,12 @@ import os
 import sys
 import traceback
 
-from . import act, catalogue, context, contract, defang, describe, intake, safefile, serve, snapshot, store, template
+from . import act, catalogue, checkcmd, context, contract, defang, describe, intake, safefile, serve, snapshot, store, template
 from .canon import dumps
 from .model import EXPORT_FOR, TOKEN
 
 DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "examples")
-COMMANDS = ("describe", "catalogue", "get", "list", "gaps", "template", "export", "add", "accept", "reject")
+COMMANDS = ("describe", "catalogue", "get", "list", "gaps", "template", "export", "check", "add", "accept", "reject")
 WRITES = ("add", "accept", "reject")
 
 
@@ -65,6 +65,8 @@ def parser():
     sub.add_parser("template", parents=[common], help="a TOML template for plan, label or record").add_argument("kind")
     exp = sub.add_parser("export", parents=[common, snaps, asof], help="dissect-findings/1 for a neighbour library (printed only)")
     exp.add_argument("--for", dest="audience", required=True, help="one of: " + ", ".join(EXPORT_FOR))
+    sub.add_parser("check", parents=[common, snaps, asof], help="the data folder held to the independent checker: every hard problem, "
+                   "every note")
     add = sub.add_parser("add", parents=[common, snaps], help="store plans, labels and records from TOML or JSON files (needs --data)")
     add.add_argument("files", nargs="*", metavar="FILE")
     add.add_argument("--date", required=True, help="YYYY-MM-DD: nothing here reads a clock")
@@ -181,6 +183,10 @@ def main(argv=None):
             for note in library.folder_notes() + extra:
                 print(f"{TOKEN}: note: {defang.guard_text(note)}", file=sys.stderr)
             return 3 if incomplete or overlay.problem else 0
+        if command == "check":
+            document, code = checkcmd.run(args.data if args.data is not None else DATA, list(args.catalogue), as_of)
+            _print(document, as_json)
+            return code
         snaps = snapshot.load(getattr(args, "catalogue", []) or [])
         overlay.add_snapshots(snaps)
         if command in WRITES:

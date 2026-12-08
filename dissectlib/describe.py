@@ -40,6 +40,8 @@ COMMANDS = (
      "example": ["template", "record", "--json"], "unknown": ["template", "no-such-kind", "--json"]},
     {"name": "export", "emits": contract.ANSWER, "arguments": ["for", "as-of", "catalogue"], "action_effect": "read-only",
      "example": ["export", "--for", "detect", "--as-of", "2026-12-01", "--json"]},
+    {"name": "check", "emits": contract.ANSWER, "arguments": ["catalogue", "as-of"], "action_effect": "read-only",
+     "example": ["check", "--json"]},
     # without --data these write nothing: they say what they would do (the example reads the shipped examples)
     {"name": "add", "emits": contract.ANSWER, "arguments": ["files", "catalogue", "date"], "action_effect": "changes",
      "example": ["add", f"{DATA_EXAMPLES}/record-held-back.toml", "--date", "2026-01-02", "--json"]},
