@@ -19,6 +19,7 @@ import tomllib
 
 from dissectlib import cli
 
+from .judge import verdict
 from .support import REPO, live_in_document, release, tmp
 
 ROOT = REPO / "tests" / "scenarios"
@@ -93,6 +94,7 @@ def play(spec, work, data):
         answers += 1
         problems += [f"{label}: {p}" for p in envelope_problems(document)]
         problems += [f"{label}: a live form: {p}" for p in live_in_document(document)]
+        problems += [f"{label}: the independent checker says: {p}" for p in verdict([*argv, "--json", "--data", str(data)], document)]
         said = json.dumps(document)
         problems += [f"{label}: the answer does not hold {want!r}" for want in step.get("contains", []) if want not in said]
         problems += [f"{label}: the answer holds {bad!r}" for bad in step.get("absent", []) if bad in said]
@@ -111,6 +113,8 @@ def run_one(name):
         problems, answers = play(spec, work, data)
         asked = ["--as-of", spec["as_of"]] if "as_of" in spec else []
         code, listed, _ = command(["list", "--json", "--data", str(data), *asked])
+        problems += [f"the final list: the independent checker says: {p}"
+                     for p in verdict(["list", "--json", "--data", str(data), *asked], listed or {})]
         have = {row["id"]: row["state"] for row in (listed or {}).get("data", {}).get("items", []) if row.get("state")}
         for ident, want in sorted(spec.get("expect", {}).get("states", {}).items()):
             if have.get(ident) != want:
@@ -123,3 +127,16 @@ def run_one(name):
         release(work)
     return {"name": name, "title": spec.get("title", ""), "steps": len(spec["step"]), "answers": answers, "problems": problems,
             "ok": not problems}
+
+
+def replay(name, data):
+    """Run the `run` steps of a scenario into the folder `data` (a hand edit is left out: it is a deliberate break of its own)."""
+    work = tmp()
+    try:
+        spec = stage(name, work)
+        for step in spec["step"]:
+            if "run" in step:
+                argv = [str(work / a[1:]) if a.startswith("@") else a for a in step["run"]]
+                command([*argv, "--json", "--data", str(data)])
+    finally:
+        release(work)
