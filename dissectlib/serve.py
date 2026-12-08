@@ -265,7 +265,7 @@ def export(library, target, snaps=None):
             continue
         item = library.item(entry, gap_lines(library.store, library.derived, entry))
         model = entry.fields.get("by_model") is True
-        label = "stated" if st == "accepted-stated" else "suggested" if model else "draft"
+        label = "suggested" if st == "suggested" else "stated" if st == "accepted-stated" else "draft"
         f = item.fields
         records.append({"id": entry.key, "sample": f.get("sample"), "plan_ref": f.get("plan_ref"),
                         "indicators": f.get("indicators") or [], "classification": f.get("classification"), "state": st,

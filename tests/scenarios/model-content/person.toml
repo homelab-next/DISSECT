@@ -1,0 +1,9 @@
+schema = "dissect-record/1"
+by = "A. Analyst"
+by_model = false
+replaces = "ANL-0001"
+
+[sample]
+sha256 = "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff"
+size = 4
+file_kind = "fk.script"

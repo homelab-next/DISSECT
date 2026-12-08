@@ -36,7 +36,7 @@ class Server(unittest.TestCase):
         self.assertEqual(got["structuredContent"]["data"]["state"], "accepted-stated")
         self.assertFalse(got["isError"])
         self.assertEqual(self.call(server, "dissect_get", {"id": "ANL-0001", "section": "sample"})["structuredContent"]["data"]["section"], "sample")
-        self.assertEqual(self.call(server, "dissect_list", {"kind": "record", "state": "draft"})["structuredContent"]["data"]["total"], 3)
+        self.assertEqual(self.call(server, "dissect_list", {"kind": "record", "state": "draft"})["structuredContent"]["data"]["total"], 2)
         self.assertGreater(self.call(server, "dissect_find", {"query": "beacon"})["structuredContent"]["data"]["total"], 0)
         self.assertGreater(self.call(server, "dissect_gaps", {"as_of": "2026-12-01"})["structuredContent"]["data"]["total"], 0)
         exported = self.call(server, "dissect_export", {"audience": "detect", "as_of": "2026-12-01"})["structuredContent"]["data"]

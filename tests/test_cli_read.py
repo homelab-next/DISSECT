@@ -14,7 +14,7 @@ class Reading(unittest.TestCase):
         kinds = {r["kind"] for r in document["data"]["items"]}
         self.assertEqual(kinds, {"plan", "label", "record", "decision"})
         states = {r["state"] for r in document["data"]["items"] if r["kind"] != "decision"}
-        self.assertEqual(states, {"draft", "accepted-stated", "rejected-stated", "superseded"})
+        self.assertEqual(states, {"draft", "accepted-stated", "rejected-stated", "superseded", "suggested"})
         code, document, _ = inproc(["list", "--kind", "record", "--state", "accepted-stated"])
         self.assertEqual([r["id"] for r in document["data"]["items"]], ["ANL-0001", "ANL-0004"])
         code, document, _ = inproc(["list", "--query", "native executable"])

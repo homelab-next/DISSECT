@@ -78,7 +78,8 @@ def derive_states(root):
         rank = (d["date"], int(d["id"].split("-")[1]))
         if d["target"] not in best or rank > best[d["target"]][0]:
             best[d["target"]] = (rank, d["decision"])
-    return {key: ("superseded" if key in replaced else "accepted-stated" if best.get(key, (0, ""))[1] == "accept"
+    return {key: ("superseded" if key in replaced else "suggested" if "version" not in docs[key] and docs[key].get("by_model") is True
+                  else "accepted-stated" if best.get(key, (0, ""))[1] == "accept"
                   else "rejected-stated" if best.get(key, (0, ""))[1] == "reject" else "draft") for key in docs}
 
 

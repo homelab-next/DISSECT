@@ -4,7 +4,9 @@ standing of each decision, the flags and the trust word.
 State, first that holds: another stored record names it in `replaces`, or a higher version of its ID is stored: `superseded`; the
 winning decision is an accept: `accepted-stated`; a reject: `rejected-stated`; none: `draft`. The winner is the non-stale decision
 with the later `date`, then the higher DEC number (family ruling 11). A decision is a claim written in a file: a typed name proves
-nothing, so `approved` and `rejected` do not exist here. A model's record is `suggested` beside its state, never in place of it.
+nothing, so `approved` and `rejected` do not exist here. A model's record (`by_model` true) is `suggested`, whatever a decision on it
+says (ruling 6 of the reconciliation): only `superseded` outranks it. A person takes a model's record by writing a NEW record that
+`replaces` it, with `by_model` false.
 """
 
 from . import text
@@ -109,6 +111,8 @@ def derive(store, as_of=None, accept_by=None):
                 out.state[key] = "draft"
             elif out.superseded(key):
                 out.state[key] = "superseded"
+            elif kind == "record" and entry.fields.get("by_model") is True:
+                out.state[key] = "suggested"
             elif key in out.winner:
                 word = store.entries["decision"][out.winner[key]].fields["decision"]
                 out.state[key] = "accepted-stated" if word == "accept" else "rejected-stated"
