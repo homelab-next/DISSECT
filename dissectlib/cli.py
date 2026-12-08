@@ -131,7 +131,7 @@ def _print(document, as_json):
         for said in [document["error"]["message"], *document["error"].get("problems", [])]:
             print(f"{TOKEN}: {said}", file=sys.stderr)
     else:
-        _emit(text_of(document))
+        _emit(defang.guard_text(text_of(document)))   # a text form is free text: the `@` of an ID is written [@] there too
 
 
 def main(argv=None):
@@ -176,8 +176,8 @@ def main(argv=None):
         if command == "catalogue":
             document, incomplete = catalogue.build(library)
             document = contract.final(document)
-            _emit(dumps(document) if as_json else "".join(f"{row['id']}  {row['kind']}  {row['status']}  {row['title']}\n"
-                                                          for row in document["items"]))
+            _emit(dumps(document) if as_json else defang.guard_text(
+                "".join(f"{row['id']}  {row['kind']}  {row['status']}  {row['title']}\n" for row in document["items"])))
             for note in library.folder_notes() + extra:
                 print(f"{TOKEN}: note: {defang.guard_text(note)}", file=sys.stderr)
             return 3 if incomplete or overlay.problem else 0

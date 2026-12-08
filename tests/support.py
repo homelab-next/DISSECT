@@ -23,6 +23,9 @@ H = "ht" + "tp"
 SCHEME = re.compile(r"(?i)(?:" + H + r"s?|f" + "tp" + r")://")
 NETWORK = ("domain", "url", "address", "email")
 VERSIONED = re.compile(r"\b(?:fk|cap|fam|kind)\.[a-z][a-z0-9-]{1,30}@[0-9]{1,6}(?![0-9A-Za-z@]|\.[0-9A-Za-z])")
+# ruling 7: the `@` of `<id>@<version>` is no live form only in an ID column of an output, and only for an exact ID
+EXACT_ID = re.compile(r"(?:fk|cap|fam|kind)\.[a-z][a-z0-9-]{1,30}@[1-9][0-9]{0,5}")
+ID_KEYS = ("id", "record_id", "plan_ref", "replaces", "target", "related", "replaced_by", "superseded_by", "follows")
 LINE = re.compile(r"indicator [0-9]+: (domain|url|address|email) (.*?)(?: \| |$)", re.M)
 
 
@@ -83,7 +86,7 @@ def live_in_text(text):
     found = []
     if SCHEME.search(text):
         found.append("a scheme")
-    if "@" in VERSIONED.sub("", text).replace("[@]", ""):
+    if "@" in text.replace("[@]", ""):
         found.append("a bare at-sign")
     for kind, value in LINE.findall(text):
         if "." in value.replace("[.]", ""):
@@ -96,7 +99,10 @@ def live_in_document(document):
     found = []
 
     def walk(value, path):
+        key = path.rsplit(".", 1)[-1].split("[")[0]
         if isinstance(value, str):
+            if key in ID_KEYS and EXACT_ID.fullmatch(value):
+                return
             found.extend(f"{path}: {p}" for p in live_in_text(value))
         elif isinstance(value, float):
             found.append(f"{path}: a float")
@@ -118,6 +124,9 @@ def checked(argv, document, err=""):
     found = live_in_document(document) + [f"stderr: {p}" for p in live_in_text(err)]
     assert not found, f"{argv[0] if argv else '?'} printed a live form: {found[:3]}"
     assert "Traceback" not in json.dumps(document) + err
+    from .judge import verdict
+    judged = verdict(argv, document)
+    assert not judged, f"{argv[0] if argv else '?'}: the independent checker says: {judged[:4]}"
 
 
 def inproc(argv):

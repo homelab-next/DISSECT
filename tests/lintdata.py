@@ -241,7 +241,7 @@ EXPECTED_GAPS = {
     ("ANL-0006", "record follows no stored plan"),
     ("ANL-0005", "sample not stated"),
     ("ANL-0005", "record names no author"),
-    ("ANL-0009", "replaces names missing record ANL-0099"),
+    ("ANL-0009", "replaces of ANL-0009 names missing record ANL-0099"),
 }
 
 

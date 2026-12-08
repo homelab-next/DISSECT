@@ -188,7 +188,7 @@ def read_techniques(ctx, value, label):
     out = ctx.listed(value, label, TAGS_CAP, 100)
     for tag in out:
         if not re.fullmatch(TECHNIQUE, tag):
-            ctx.gap(f"technique {text.safe_id(tag)} has unknown shape")
+            ctx.gap(f"technique {text.safe_name(tag)} has unknown shape")
     return out
 
 
@@ -212,10 +212,10 @@ def reference_checks(ctx, refs, snaps):
                            catalogue={"library": snap.library, "version": snap.version, "content_sha256": snap.content_sha256})
             elif found:
                 row["reason"] = f"names {len(found)} items of the {token} catalogue: a person must choose"
-                ctx.gap(f"{ref} {row['reason']}")
+                ctx.gap(f"{text.safe_name(ref)} {row['reason']}")
             else:
                 row["reason"] = f"names no item of the {token} catalogue"
-                ctx.gap(f"{ref} {row['reason']}")
+                ctx.gap(f"{text.safe_name(ref)} {row['reason']}")
         rows.append(row)
     return rows
 
@@ -341,11 +341,11 @@ def read_plan_ref(ctx, given, store):
     if isinstance(given, str) and re.fullmatch(PLAN_ID, given.strip()):
         versions = store.versions("plan", given.strip()) if store is not None else []
         if versions:
-            ctx.default(f"plan_ref: {given.strip()}@{max(versions)} (default, the highest stored version)")
+            ctx.default(f"plan_ref: {given.strip()} version {max(versions)} (default, the highest stored version)")
             return f"{given.strip()}@{max(versions)}"
         ctx.gap("plan_ref names no version and no plan of that ID is stored, read as not stated")
         return None
-    ctx.gap("plan_ref is not <id>@<version>, read as not stated")
+    ctx.gap("plan_ref is not a plan ID and a version, read as not stated")
     return None
 
 
@@ -356,7 +356,7 @@ def indicator(ctx, raw, number):
     label = f"indicator {number}"
     kind = ctx.line(text.fold(raw.get("type")) if isinstance(raw.get("type"), str) else "text", label, 60) or "text"
     if kind not in INDICATOR_TYPES:
-        ctx.gap(f"indicator type {text.shown(kind, 60)[0]} not in the known list, kept as stated")
+        ctx.gap(f"indicator type {text.safe_name(kind)} not in the known list, kept as stated")
     value = text.one_line(raw.get("value"), TEXT_CAP)
     if value[1]:
         ctx.cut(f"cut: {label} value is longer than {TEXT_CAP} characters")

@@ -96,10 +96,14 @@ class Properties(unittest.TestCase):
             self.assertIsNone(re.search(r"(?i)(https?|ftp)://", other), value)
             self.assertNotIn("@", other.replace("[@]", ""), value)
 
-    def test_guard_leaves_the_library_s_own_version_notation(self):
-        self.assertEqual(defang.guard_text("fk.script@1 and cap.xy@12"), "fk.script@1 and cap.xy@12")
-        self.assertEqual(defang.guard_text("fk.script@1.example"), "fk.script[@]1.example")
+    def test_the_at_of_an_id_and_version_is_left_alone_only_in_an_id_field_by_exact_shape(self):
+        """Ruling 7: in a sentence a bare at-sign is live, whatever it sits between."""
+        self.assertEqual(defang.guard_text("fk.script@1 and cap.xy@12"), "fk.script[@]1 and cap.xy[@]12")
         self.assertEqual(defang.guard_text("a@b " + H + "://x"), "a[@]b hxxp://x")
+        document = {"data": {"id": "fk.script@1", "related": ["cap.xy@12", "fk.script@1.example", "x fk.script@1"],
+                             "title": "fk.script@1", "items": [{"id": "fam.a-b@3", "record_id": "fk.a@1 "}]}}
+        self.assertEqual(defang.guard(document), {"data": {"id": "fk.script@1", "related": ["cap.xy@12", "fk.script[@]1.example",
+                         "x fk.script[@]1"], "title": "fk.script[@]1", "items": [{"id": "fam.a-b@3", "record_id": "fk.a[@]1 "}]}})
 
     def test_guard_defangs_a_network_table_whatever_it_was_given(self):
         document = {"x": [{"type": "domain", "value": "evil.example.com", "found_in": f"{H}://a.b"}]}

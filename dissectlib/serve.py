@@ -7,7 +7,7 @@ import re
 
 from . import __version__, answer as view, contract, snapshot, state, text
 from .library import Library, Refusal
-from .model import (EXPORT_FOR, FINDINGS, LABEL_ID, NO_DATES, NOTES, ROWS_CAP, STATES, TOKEN, TRUST_WORDS)
+from .model import (EXPORT_FOR, FINDINGS, LABEL_ID, PLAN_ID, NO_DATES, NOTES, ROWS_CAP, STATES, TOKEN, TRUST_WORDS)
 
 __all__ = ["Library", "Refusal", "run", "find", "gap_lines", "check_date"]
 
@@ -66,6 +66,25 @@ def find(library, ident):
     return found
 
 
+def holder(entry):
+    """How a gap names the plan, label or record it is about: a sentence holds no at-sign (ruling 7), so `fk.x version 2`."""
+    return f"{entry.id} version {entry.version}" if entry.version is not None else entry.key
+
+
+def _missing(store, entry, field, ref):
+    """`<field> of <holder> names missing <kind> <ID>` (design 6) for a plan or label ID that is not stored; [] for a reference of
+    another shape (a technique, a pointer into another library's catalogue) or one that is stored."""
+    if not isinstance(ref, str):
+        return []
+    base = ref.split("@")[0]
+    for kind, shape in (("plan", PLAN_ID), ("label", LABEL_ID)):
+        if re.fullmatch(shape, base):
+            if (ref in store.entries[kind] if "@" in ref else bool(store.versions(kind, base))):
+                return []
+            return [f"{field} of {holder(entry)} names missing {kind} {text.safe_name(ref)}"]
+    return []
+
+
 def gap_lines(store, derived, entry, as_of=None):
     """The gaps of an entry that depend on what else is stored (design 6): the others are stored on the entry itself."""
     f, out = entry.fields, []
@@ -78,17 +97,19 @@ def gap_lines(store, derived, entry, as_of=None):
             out.append("record follows superseded plan version")
         sample = f.get("sample") if isinstance(f.get("sample"), dict) else {}
         kind = sample.get("file_kind")
-        if isinstance(kind, str) and not store.versions("plan", kind):
-            out.append(f"file_kind of {entry.key} names missing plan {text.safe_id(kind)}")
+        out += _missing(store, entry, "file_kind", kind)
         cls = f.get("classification")
         for label in (cls.get("labels") if isinstance(cls, dict) and isinstance(cls.get("labels"), list) else []):
             if not (isinstance(label, str) and re.fullmatch(LABEL_ID, label) and store.versions("label", label)):
-                out.append(f"label {text.safe_id(label)} used but not stored")
+                out.append(f"label {text.safe_name(label)} used but not stored")
+    if entry.kind == "plan":
+        for ref in f.get("references") if isinstance(f.get("references"), list) else []:
+            out += _missing(store, entry, "references", ref)
     given = f.get("replaces")
     if isinstance(given, str) and given and not entry.private and not state.targets(store, entry):
-        out.append(f"replaces of {entry.key} names missing {entry.kind} {text.safe_id(given)}")
+        out.append(f"replaces of {holder(entry)} names missing {entry.kind} {text.safe_name(given)}")
     if "review-due" in derived.flags.get(entry.key, []):
-        out.append(f"{entry.key} is due for review (review_date {f.get('review_date')})")
+        out.append(f"{holder(entry)} is due for review (review_date {f.get('review_date')})")
     return list(dict.fromkeys(out))
 
 
@@ -221,8 +242,6 @@ def gaps(library, limit=None, snaps=None):
     limit = _limit(limit)
     found, stale, notes = [], False, []
     for entry in library.entries():
-        if library.derived.superseded(entry.key):
-            continue
         held = entry.fields.get("gap_notes")
         lines = list(dict.fromkeys([*(held if isinstance(held, list) else []), *gap_lines(library.store, library.derived, entry)]))
         word, said = _stale(snaps, entry)
@@ -254,7 +273,7 @@ def export(library, target, snaps=None):
     snaps = snaps or snapshot.load([])
     if target not in EXPORT_FOR:
         raise Refusal("bad-input", f"--for must be one of: {', '.join(EXPORT_FOR)}", EXPORT_FOR)
-    records, indicators, techniques, labels = [], [], [], []
+    records, indicators, techniques, labels, notes = [], [], [], [], []
     left = {"rejected-stated": 0, "superseded": 0}
     for entry in library.entries():
         if entry.kind != "record":
@@ -267,6 +286,7 @@ def export(library, target, snaps=None):
         model = entry.fields.get("by_model") is True
         label = "suggested" if st == "suggested" else "stated" if st == "accepted-stated" else "draft"
         f = item.fields
+        notes += item.notes           # what was cut or withheld in the printed texts is said (design: "What is withheld")
         records.append({"id": entry.key, "sample": f.get("sample"), "plan_ref": f.get("plan_ref"),
                         "indicators": f.get("indicators") or [], "classification": f.get("classification"), "state": st,
                         "label": label, "by_model": model})
@@ -282,7 +302,6 @@ def export(library, target, snaps=None):
     document = {"schema": FINDINGS, "library": target, "version": __version__, "generated": library.as_of, "as_of": library.as_of,
                 "use": "leads for rule requests, never rules" if target == "detect" else "findings to read",
                 "records": records, "indicators": indicators, "techniques": techniques, "labels": labels, "more": 0}
-    notes = []
     if any(r["label"] == "stated" for r in records):
         notes.append("stated: an accepted-stated record is a claim written in a file, not an authenticated record")
     if target == "detect":

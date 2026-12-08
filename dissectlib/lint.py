@@ -125,7 +125,7 @@ GAP_ROWS = (
     r"sample is not a table, read as not stated",
     r"sample (?:sha256 is not a SHA-256|size is not a whole number|file_kind is not a plan ID), read as not stated",
     r"plan_ref names no version and no plan of that ID is stored, read as not stated",
-    r"plan_ref is not <id>@<version>, read as not stated",
+    r"plan_ref is not a plan ID and a version, read as not stated",
     r"indicator \d+ is not a table, left out", r"indicator \d+ is a file-hash that is not hexadecimal digits only: kept as text",
     r"indicator confidence not in the known list, read as low",
     r"classification is not a table, read as not stated",
@@ -139,7 +139,7 @@ GAP_ROWS = (
 DEFAULT_ROWS = (r"by_model: false \(default\)", r"references: not checked \(no catalogue for \S+\)",
                 r"indicator confidence: low \(default\)", r"version: 1 \(default\)",
                 r"created: \d{4}-\d{2}-\d{2} \(default, the date of the add\)",
-                r"plan_ref: \S+@[1-9]\d* \(default, the highest stored version\)")
+                r"plan_ref: \S+ version [1-9]\d* \(default, the highest stored version\)")
 GAP_RE = [re.compile(p + r"\Z") for p in GAP_ROWS]
 DEFAULT_RE = [re.compile(p + r"\Z") for p in DEFAULT_ROWS]
 
@@ -282,6 +282,12 @@ def _split_ref(ref):
     if not at:
         return base, None
     return base, (int(ver) if re.fullmatch(r"[1-9]\d*", ver) else 0)
+
+
+def _holder(key):
+    """How a gap names its holder: a sentence holds no at-sign (ruling 7 of the reconciliation), so `fk.x version 2`."""
+    kind, rid, ver = key
+    return f"{rid} version {ver}" if kind in ("plan", "label") else rid
 
 
 def _node_name(key):
@@ -575,7 +581,7 @@ def _gaps_of(m, key):
                     out.add(f"step in section {section} has no stop condition")
         for ref in rec.get("references") if isinstance(rec.get("references"), list) else []:
             if _isstr(ref):
-                out.update(_missing_ref(m, "references", ref))
+                out.update(_missing_ref(m, "references", ref, _holder(key)))
         out.update(_missing_replaces(m, key))
     elif kind == "label":
         for field, text in (("definition", "definition not stated"), ("naming_rule", "naming rule not stated"),
@@ -591,7 +597,7 @@ def _gaps_of(m, key):
         if not isinstance(sample, dict):
             out.add("sample not stated")
         else:
-            out.update(_missing_ref(m, "sample.file_kind", sample.get("file_kind")))
+            out.update(_missing_ref(m, "file_kind", sample.get("file_kind"), _holder(key)))
         ref = rec.get("plan_ref")
         plan = None
         if _isstr(ref):
@@ -609,8 +615,8 @@ def _gaps_of(m, key):
             if _blank(cls.get("would_change")):
                 out.add("classification has no would_change")
             for lab in cls.get("labels") if isinstance(cls.get("labels"), list) else []:
-                if _isstr(lab) and LABEL_ID.match(lab) and not m.versions.get(("label", lab)):
-                    out.add(f"label {lab} used but not stored")
+                if _isstr(lab) and not (LABEL_ID.match(lab) and m.versions.get(("label", lab))):
+                    out.add(f"label {_one(lab)} used but not stored")
             for t in cls.get("techniques") if isinstance(cls.get("techniques"), list) else []:
                 if _isstr(t) and not TECHNIQUE.match(t):
                     out.add(f"technique {_one(t)} has unknown shape")
@@ -622,7 +628,16 @@ def _gaps_of(m, key):
 
 
 def _one(text):
-    return fold_line(text, 60)
+    """How a gap names a thing: the design's `<ID>` for a name that is plainly a token (`fk.x@2` as `fk.x version 2`: a sentence holds
+    no at-sign); any other text as `x-` and 16 hex digits of its SHA-256, so no hostile text is repeated."""
+    if not isinstance(text, str):
+        text = repr(text)
+    found = re.fullmatch(r"((?:fk|cap|fam|kind)\.[a-z][a-z0-9-]{1,30})@([1-9]\d{0,5})", text)
+    if found:
+        return f"{found.group(1)} version {found.group(2)}"
+    if re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,99}", text) and not re.fullmatch(r"x-[0-9a-f]{16}", text):
+        return text
+    return "x-" + hashlib.sha256(text.encode("utf-8", "surrogatepass")).hexdigest()[:16]
 
 
 def _missing_replaces(m, key):
@@ -635,11 +650,11 @@ def _missing_replaces(m, key):
         base, ver = _split_ref(target)
         if base == key[1] or not ID_SHAPE[kind].match(base):
             return []
-        return [f"replaces names missing {kind} {_one(target)}"]
+        return [f"replaces of {_holder(key)} names missing {kind} {_one(target)}"]
     return []
 
 
-def _missing_ref(m, what, ref):
+def _missing_ref(m, what, ref, holder):
     """A reference to a plan or label that is not stored is a gap, said with the design's words (6, last row). A label used
     that is not stored has its own wording and is stated by the caller for a classification."""
     if not _isstr(ref):
@@ -648,21 +663,26 @@ def _missing_ref(m, what, ref):
     if PLAN_ID.match(base):
         if (("plan", base, ver) in m.nodes) if ver else bool(m.versions.get(("plan", base))):
             return []
-        return [f"{what} names missing plan {_one(ref)}"]
+        return [f"{what} of {holder} names missing plan {_one(ref)}"]
     if LABEL_ID.match(base):
-        if what == "sample.file_kind" or what == "references":
+        if what == "file_kind" or what == "references":
             if (("label", base, ver) in m.nodes) if ver else bool(m.versions.get(("label", base))):
                 return []
-            return [f"{what} names missing label {_one(ref)}"]
+            return [f"{what} of {holder} names missing label {_one(ref)}"]
     return []
 
 
-def derive_gaps(path):
-    """Every gap of the decisions, with its exact wording: [{id, kind, gap}], sorted. A gap is stated, never an error."""
+def derive_gaps(path, as_of=None):
+    """Every gap of the decisions, with its exact wording: [{id, kind, gap}], sorted. A gap is stated, never an error. With an
+    `as_of` date a `review_date` before it is a gap too (design, question 3: records past their review date are listed as gaps)."""
     m = _Model(path)
     out = []
     for key in m.ids("plan") + m.ids("label") + m.ids("record"):
-        for g in _gaps_of(m, key):
+        gaps = set(_gaps_of(m, key))
+        due = m.rec(key).get("review_date")
+        if as_of is not None and _date(as_of) and _date(due) and due < as_of:
+            gaps.add(f"{_holder(key)} is due for review (review_date {due})")
+        for g in gaps:
             out.append({"id": _node_name(key), "kind": key[0], "gap": g})
     return sorted(out, key=lambda d: (d["id"], d["gap"]))
 
@@ -730,7 +750,7 @@ def _generic(rep, file, rec, kind):
                 continue
             if "[withheld:" in value and not _is_placeholder(value):
                 rep.soft(file, f"{path} imitates the placeholder [withheld: ...] (family ruling 3)", "S59")
-            hits = scan_text(value) if not _id_field(path) else (["a live scheme"] if SCHEME.search(value) else [])
+            hits = [] if _id_field(path) and EXACT_VERSIONED_ID.match(value) else scan_text(value)
             if hits and not _is_placeholder(value):
                 rep.hard("S42", file, f"{path} holds {hits[0]}")
 
@@ -1240,20 +1260,43 @@ def _common_text_checks(document, folder, notes, problems, data_text_ok=True):
     return texts
 
 
-_VERSIONED_ID = re.compile(r"(?<![\w.@-])(?:fk|cap|fam|kind)\.[a-z][a-z0-9-]{1,30}@[1-9]\d*(?![\w@]|\.\w)")
+# Ruling 7 of the reconciliation: the `@` of `<id>@<version>` is exempt from the at-sign rule ONLY in an ID-shaped field or an ID
+# column of an output, and only for a value that is EXACTLY an ID of that shape. Everywhere else (a note, a sentence, a body of
+# text, a finding statement) a bare `@` is live.
+EXACT_VERSIONED_ID = re.compile(r"(?:fk|cap|fam|kind)\.[a-z][a-z0-9-]{1,30}@[1-9]\d*\Z")
+ID_COLUMNS = ("id", "record_id", "plan_ref", "replaces", "target", "related", "replaced_by", "superseded_by", "follows")
 
 
-def _scan_output(text):
-    """scan_text for a text an output prints: a plan or label version is shown as `<id>@<version>`, and that `@` is the
-    design's own separator, not an at-sign of an address. Nothing else is excused."""
-    return scan_text(_VERSIONED_ID.sub("ID", text))
+def _id_shaped(key, text):
+    return key in ID_COLUMNS and EXACT_VERSIONED_ID.match(text) is not None
+
+
+def _keyed_strings(value, key=None):
+    """(the key a string sits under, the string): a string in a list sits under the key of the list."""
+    if isinstance(value, str):
+        yield key, value
+    elif isinstance(value, dict):
+        for k, v in value.items():
+            if isinstance(k, str):
+                yield key, k
+            yield from _keyed_strings(v, k if isinstance(k, str) else key)
+    elif isinstance(value, list):
+        for v in value:
+            yield from _keyed_strings(v, key)
+
+
+def _scan_output(text, key=None):
+    """scan_text for a text an output prints; only an exact ID in an ID column is excused."""
+    if _id_shaped(key, text):
+        return []
+    return scan_text(text)
 
 
 def _live_everywhere(document, problems):
-    for t in _strings(document):
+    for key, t in _keyed_strings(document):
         if _is_placeholder(t):
             continue
-        for hit in _scan_output(t):
+        for hit in _scan_output(t, key):
             problems.append(f"S43 a text holds {hit}: no output prints a live form")
     for d in _dicts(document):
         t, v = d.get("type"), d.get("value")
@@ -1382,8 +1425,8 @@ def _unwrap(document):
 
 
 def _marking(entry):
-    """The marking of an entry: `label` when it is a word, else `marking`. (In a `labels` entry the design uses `label`
-    twice: the first is the taxonomy label.)"""
+    """The marking of an entry: `label` when it is a word, else `marking`. (A `labels` entry names the taxonomy label in
+    `label_id`; `label` of every entry is the marking, design 1.5.)"""
     lab = entry.get("label")
     if _isstr(lab) and not LABEL_ID.match(lab):
         return lab
@@ -1444,7 +1487,7 @@ def check_findings(document, path, as_of=None, target=None):
             add(f"S38 {rid}: plan_ref is not the stored one")
         for ind in e.get("indicators") if isinstance(e.get("indicators"), list) else []:
             _from_record(m, node, ind, add, rid)
-        if e.get("classification") is not None and e.get("classification") != stored.get("classification"):
+        if e.get("classification") is not None and not _same(e.get("classification"), stored.get("classification")):
             add(f"S38 {rid}: the classification is not the stored one")
     for e in document.get("indicators") if isinstance(document.get("indicators"), list) else []:
         if not isinstance(e, dict) or recs.get(e.get("record_id")) is None:
@@ -1475,8 +1518,8 @@ def check_findings(document, path, as_of=None, target=None):
         _entry_state(m, node, e, add, e["record_id"])
         cls = m.rec(node).get("classification")
         labs = cls.get("labels") if isinstance(cls, dict) and isinstance(cls.get("labels"), list) else []
-        lab = e.get("label")
-        if not (_isstr(lab) and lab in labs) and not (_isstr(e.get("name")) and e["name"] in labs):
+        lab = e.get("label_id") if "label_id" in e else e.get("label")      # design 7.1: `label_id` is the taxonomy label
+        if not (_isstr(lab) and lab in labs):
             add(f"S38 {e['record_id']}: a label is not in its stored classification")
     if target == "detect":
         for t in _strings(document):
@@ -1521,15 +1564,29 @@ def _entry_state(m, node, e, add, rid):
         add(f"S38 {rid}: a model's record is labelled suggested")
 
 
+def _same(shown, kept):
+    """A printed value is the stored one, but a text that was withheld is printed as its placeholder."""
+    if isinstance(shown, str) and _is_placeholder(shown):
+        return True
+    if isinstance(shown, dict) and isinstance(kept, dict):
+        return set(shown) == set(kept) and all(_same(shown[k], kept[k]) for k in shown)
+    if isinstance(shown, list) and isinstance(kept, list):
+        return len(shown) == len(kept) and all(_same(a, b) for a, b in zip(shown, kept))
+    return shown == kept
+
+
 def _from_record(m, node, ind, add, rid):
     if not isinstance(ind, dict):
         add(f"S38 {rid}: an indicator is not a table")
         return
     stored = m.rec(node).get("indicators")
+    def same(shown, kept):
+        return shown == kept or (_isstr(shown) and _is_placeholder(shown))      # a withheld text stands for what was stored
+
     for s in stored if isinstance(stored, list) else []:
-        if isinstance(s, dict) and s.get("type") == ind.get("type") and s.get("value") == ind.get("value") \
-                and s.get("found_in") == ind.get("found_in") \
-                and (s.get("confidence") or "low") == (ind.get("confidence") or "low"):
+        if isinstance(s, dict) and same(ind.get("type"), s.get("type")) and same(ind.get("value"), s.get("value")) \
+                and same(ind.get("found_in"), s.get("found_in")) \
+                and (same(ind.get("confidence"), s.get("confidence")) or (s.get("confidence") or "low") == (ind.get("confidence") or "low")):
             return
     add(f"S38 {rid}: an indicator is not one of the stored record's")
 

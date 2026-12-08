@@ -152,7 +152,7 @@ def _text_of(document):
                 out.append(f"{row['id']}  {row['kind']}  {row['state'] or row.get('standing')}  {row['status']}  {row['title']}")
         more = data.get("more", 0)
         out.append(f"total: {data['total']}" + (f", {more} more not shown" if more else ""))
-    return "\n".join(clean(line, TEXT_CAP) for line in out)
+    return defang.guard_text("\n".join(clean(line, TEXT_CAP) for line in out))
 
 
 RATE = 600          # calls a minute (design 12.5)

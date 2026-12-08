@@ -472,13 +472,13 @@ class Gaps(Base):
     def test_a_reference_to_a_record_not_stored_is_a_gap_and_not_a_problem(self):
         recs = L.mutated(L.records(), "plans", "fk.archive@1", setk("references", ["cap.nowhere", "fk.nothing"]))
         got = self.gaps(recs)
-        self.assertIn(("fk.archive@1", "references names missing label cap.nowhere"), got)
-        self.assertIn(("fk.archive@1", "references names missing plan fk.nothing"), got)
+        self.assertIn(("fk.archive@1", "references of fk.archive version 1 names missing label cap.nowhere"), got)
+        self.assertIn(("fk.archive@1", "references of fk.archive version 1 names missing plan fk.nothing"), got)
         self.assertEqual(self.lint(recs)[0], [])
 
     def test_a_file_kind_that_is_not_stored_is_a_gap(self):
         recs = L.mutated(L.records(), "records", "ANL-0001", lambda r: r["sample"].__setitem__("file_kind", "kind.nowhere"))
-        self.assertIn(("ANL-0001", "sample.file_kind names missing label kind.nowhere"), self.gaps(recs))
+        self.assertIn(("ANL-0001", "file_kind of ANL-0001 names missing label kind.nowhere"), self.gaps(recs))
 
 
 class ReferenceChecks(Base):

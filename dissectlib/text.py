@@ -92,3 +92,20 @@ def safe_id(value):
     if TOKEN.fullmatch(given) and not _FORM.fullmatch(given):
         return given
     return "x-" + hashlib.sha256(given.encode("utf-8", "surrogatepass")).hexdigest()[:16]
+
+
+_VERSIONED = re.compile(r"((?:fk|cap|fam|kind)\.[a-z][a-z0-9-]{1,30})@([1-9][0-9]{0,5})")
+_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,99}")
+
+
+def safe_name(value):
+    """A name of something stored or missing as a GAP sentence says it (design 6): a sentence holds no at-sign (ruling 7 of the
+    reconciliation), so `fk.x@2` is `fk.x version 2`; any other text is itself when it is plainly a token without an at-sign, else
+    `x-` and the first 16 hex digits of the SHA-256 of its text. The independent checker states the same rule."""
+    given = value if isinstance(value, str) else repr(value)
+    found = _VERSIONED.fullmatch(given)
+    if found:
+        return f"{found.group(1)} version {found.group(2)}"
+    if _NAME.fullmatch(given) and not _FORM.fullmatch(given):
+        return given
+    return "x-" + hashlib.sha256(given.encode("utf-8", "surrogatepass")).hexdigest()[:16]

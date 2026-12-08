@@ -40,7 +40,7 @@ references = []
 RECORD = '''# An analysis record (design 1.3): what a person found, elsewhere, in an isolated place. A sample is only ever its SHA-256,
 # its size and a file-kind ID. Indicators are defanged when added: write them as found and they are rewritten.
 schema = "dissect-record/1"
-plan_ref = "fk.example-kind@1"    # the plan and version followed
+plan_ref = ""                     # the plan followed: its ID, an at sign, then the version number
 by = ""                           # the person who filled this in
 by_model = false                  # true when a model drafted it: it is then suggested, counting for nothing
 references = []
