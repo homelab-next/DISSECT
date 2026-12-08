@@ -22,6 +22,28 @@ class Examples(unittest.TestCase):
         made = make_examples.build(work / "examples")
         self.assertEqual(files(made), files(EXAMPLES))
 
+    def test_the_examples_lint_clean_with_only_the_expected_notes_and_every_shown_state_and_gap_is_the_checkers(self):
+        from dissectlib import lint
+        from .judge import verdict
+        from .support import CATALOGUES, inproc
+        problems, notes = lint.check_folder(str(EXAMPLES))
+        self.assertEqual(problems, [])
+        expected = ["S53 records/ANL-0006.json: replaces names ANL-0042, which is not stored (a gap, see derive_gaps)",
+                    "S55 records/ANL-0005.json indicators[1]: indicator type service-name not in the known list, kept as stated"]
+        snaps = [str(CATALOGUES / "detect-example.json"), str(CATALOGUES / "hunt-example.json")]
+        self.assertEqual(lint.check_folder(str(EXAMPLES), snaps)[1], expected)
+        self.assertEqual([n for n in notes if n not in expected], [n for n in notes if n.startswith("S10 ")])    # staleness not known
+        self.assertEqual(run(["check", "--catalogue", *snaps[:1], "--catalogue", snaps[1]])[0], 3)
+        states = lint.derive_states(str(EXAMPLES))
+        for argv in (["list"], ["gaps", "--as-of", "2026-12-01"], ["get", "ANL-0001"], ["export", "--for", "detect"]):
+            code, document, _ = inproc(argv)
+            self.assertEqual(verdict(argv, document), [], argv)
+        listed = {r["id"]: r["state"] for r in inproc(["list"])[1]["data"]["items"] if r["kind"] != "decision"}
+        self.assertEqual(listed, states)
+        gaps = {(g["id"], g["gap"]) for g in lint.derive_gaps(str(EXAMPLES), "2026-12-01")}
+        shown = {(r["id"], g) for r in inproc(["gaps", "--as-of", "2026-12-01"])[1]["data"]["items"] for g in r["gaps"]}
+        self.assertLessEqual(gaps, shown)
+
     def test_the_sample_hashes_are_sha256_of_short_invented_texts(self):
         known = {hashlib.sha256(t.encode()).hexdigest(): len(t) for t in TEXTS}
         records = [json.loads(p.read_text(encoding="utf-8")) for p in sorted((EXAMPLES / "records").iterdir())]

@@ -26,9 +26,9 @@ build a file name or a path.
 `dissect get ID [--section S] --json`, `dissect list [--kind K] [--state S] --json`, `dissect gaps [--as-of D] --json`,
 `dissect template plan|label|record --json`, and the read-only MCP server.
 
-**Stage B** (the first useful slice): `dissect add plan|label|record FILE [--catalogue FILE] [--json]`,
-`dissect approve ID --by N --date D --json`, `dissect reject ID --by N --date D --reason R --json`,
-`dissect export --for detect|hunt|clear|publish [--as-of D] --json`, `dissect outcome check FILE [--json]`.
+**Stage B** (the first useful slice): `dissect add FILE... --date D [--catalogue FILE] [--json]` (the kind is read from the file),
+`dissect accept ID --by N --date D --json`, `dissect reject ID --by N --date D --reason R --json`,
+`dissect export --for detect|hunt|clear|publish [--as-of D] --json`, and `dissect check` (the independent checker over the data folder).
 
 Not in these slices: dynamic analysis plans, sandbox management, real indicator feeds, automated rule generation,
 a web interface, integration with CASE's publish gate, a scheduled review agent, authenticated decision records.
@@ -65,6 +65,7 @@ An analysis plan for one file kind, stored as JSON. Fields:
 |---|---|---|
 | `schema` | string | `"dissect-plan/1"` |
 | `id` | string | `fk.<slug>`, lower case, `[a-z][a-z0-9-]{1,30}` after the `fk.` prefix |
+| `version` | integer | 1 to 999999, default 1 (defaults row `version: 1 (default)`); the file is `plans/<id>@<version>.json`; the highest version is live and supersedes the lower ones |
 | `title` | string | the plan title, max 1000 characters, folded to a single printable line |
 | `summary` | string | one paragraph describing the file kind, max 1000 characters |
 | `identify` | list of tables | ordered steps: each `{text, stop_condition, record}`; `text` max 1000 chars, `stop_condition` string or null, `record` string or null |
@@ -74,8 +75,10 @@ An analysis plan for one file kind, stored as JSON. Fields:
 | `extract` | list of tables | ordered steps: each `{text, stop_condition, record}`; `stop_condition` is null |
 | `classify` | list of tables | ordered steps: each `{text, stop_condition, record}`; `stop_condition` is null |
 | `handling` | list of tables | ordered steps: each `{text, stop_condition, record}`; `stop_condition` is null |
-| `references` | list of strings | taxonomy IDs and ATT&CK technique IDs (tags only), max 50 entries |
-| `replaces` | string or null | the plan ID this one replaces |
+| `references` | list of strings | taxonomy IDs, ATT&CK technique IDs (tags only) and pointers `<token>:<id>` into another library's catalogue, max 50 entries |
+| `replaces` | string or null | the plan ID (`fk.x@N`: that version; `fk.x`: the lower versions) this one replaces |
+| `review_date` | string or null | `YYYY-MM-DD`, after which the plan is `review-due`; absent reads as null |
+| `reference_checks` | list of tables | one row `{reference, checked, catalogue, item_sha256, reason}` for each `<token>:<id>` reference (2.6); `catalogue` is null or `{library, version, content_sha256}` |
 | `defaults` | list of strings | every default applied, each with exact wording |
 | `gap_notes` | list of strings | notes about missing or stale evidence |
 | `created` | string | `YYYY-MM-DD`, supplied by the caller |
@@ -84,26 +87,21 @@ An analysis plan for one file kind, stored as JSON. Fields:
 A plan record holds NO `state` field and NO `trust_status` field. Both are computed on every read (section 5).
 
 Every step in `identify`, `deconstruct`, `inspect`, `study`, `extract`, `classify` and `handling` has `action_effect`
-`read-only`. Any other word is read as not allowed in these slices and reported as a gap note. No tool names, no
-command lines appear in any step text.
+`read-only` (absent reads as `read-only`) and may carry `takes_apart` (true or false; 5.4). Any other `action_effect` word is
+read as not allowed in these slices: intake names it in the gap note `step <n> in section <name> has an action_effect that is not
+read-only: read as not allowed`, and the checker treats it as a HARD problem (S41), so a write that holds one is refused (exit 1,
+nothing written). No tool names, no command lines appear in any step text.
 
 #### 1.1.1 The two hashes (one definition each)
 
-`content_hash` is over what a person gave: the content fields, as stored, and no other key. The canonical JSON is
-keys sorted, no white space, UTF-8, no NaN. The content fields are:
+Family ruling 1 is the one definition (it overrides the shorter lists this section once gave). `content_hash` of a plan, a label or
+a record is the SHA-256 of the canonical JSON (keys sorted, separators `,` and `:`, UTF-8, no floating-point number) of EVERY key
+the schema defines in its field table (1.1, 1.2, 1.3: `version`, `references`, `review_date`, `reference_checks`, `defaults`,
+`gap_notes` and `created` included) except `content_hash` itself, over the keys that are present. A decision has no `content_hash`.
 
-- `content_hash` of a plan is the SHA-256 of the canonical JSON of these fields: `id`, `title`, `summary`, `identify`,
-  `deconstruct`, `inspect`, `study`, `extract`, `classify`, `handling`, `references`, `replaces`.
-- `content_hash` of a label is the SHA-256 of the canonical JSON of these fields: `id`, `definition`, `naming_rule`,
-  `techniques`, `proposal`, `replaces`.
-- `content_hash` of a record is the SHA-256 of the canonical JSON of these fields: `sample`, `plan_ref`, `findings`,
-  `indicators`, `embedded`, `classification`, `by`, `by_model`.
-- `content_hash` of a decision is the SHA-256 of the canonical JSON of every key the schema defines, `content_hash`
-  included. A key the schema does not define changes neither hash and is reported as a note.
-
-The hash a decision binds to is another value: the SHA-256 of the whole stored record over the keys its schema defines
-(every field of its table, `content_hash` included; a key added by hand is not defined and changes nothing). The
-checker accepts these two and no other reading of either.
+The hash a decision binds to (`target_sha256`) is another value: the SHA-256 of the canonical JSON of the whole stored target over
+the keys its schema defines, `content_hash` included. A key the schema does not define changes neither hash and is reported as a
+note. The checker accepts these two and no other reading of either.
 
 ### 1.2 `dissect-label/1`
 
@@ -113,11 +111,15 @@ A taxonomy label record, stored as JSON. Fields:
 |---|---|---|
 | `schema` | string | `"dissect-label/1"` |
 | `id` | string | `cap.<slug>`, `fam.<slug>`, or `kind.<slug>`; slug is `[a-z][a-z0-9-]{1,30}` |
+| `version` | integer | as for a plan; the file is `labels/<id>@<version>.json` |
 | `definition` | string | what the label means, max 1000 characters, folded to a single printable line |
 | `naming_rule` | string | how a new label of this type is proposed, max 1000 characters |
 | `techniques` | list of strings | ATT&CK technique IDs (tags only), max 50 entries |
 | `proposal` | string | how a new label is proposed, max 1000 characters |
+| `references` | list of strings | as for a plan: taxonomy IDs, techniques, `<token>:<id>` pointers; max 50 |
 | `replaces` | string or null | the label ID this one replaces |
+| `review_date` | string or null | as for a plan |
+| `reference_checks` | list of tables | as for a plan |
 | `defaults` | list of strings | every default applied, each with exact wording |
 | `gap_notes` | list of strings | notes about missing or stale evidence |
 | `created` | string | `YYYY-MM-DD`, supplied by the caller |
@@ -133,15 +135,18 @@ An analysis record, stored as JSON. Fields:
 |---|---|---|
 | `schema` | string | `"dissect-record/1"` |
 | `id` | string | `ANL-NNNN`, four digits, sequential within the data folder |
-| `sample` | table | `{sha256, size, file_kind}`; `sha256` is 64 hex chars, `size` is a non-negative integer, `file_kind` is a plan ID |
+| `sample` | table or null | `{sha256, size, file_kind}`; `sha256` is 64 lower-case hex chars, `size` is a non-negative integer, `file_kind` is a plan ID or a `kind.<slug>` label ID; a field that was not stated is null (a gap, the file is kept); a field that is there with another shape is a hard problem; no other key (`path`, `bytes`, `content`, `base64`, ...) is ever allowed |
 | `plan_ref` | string or null | the plan ID and version followed, e.g. `fk.pe32@1`; null when no plan was followed |
 | `findings` | list of tables | each `{section, text}`; `section` is one of the plan's section names, `text` max 1000 chars |
 | `indicators` | list of tables | each `{type, value, found_in, confidence}`; see 1.3.1 |
-| `embedded` | list of tables | each `{sha256, size}`; files found inside, by hash and size only |
+| `embedded` | list of tables | each `{sha256, size}`; files found inside, by hash and size only (a field not stated is null, a gap) |
 | `classification` | table or null | `{labels, techniques, confidence, would_change}`; see 1.3.2 |
 | `by` | string | the person who filled the record, max 1000 characters |
-| `by_model` | boolean | `true` makes the record `suggested`; default `false` |
+| `by_model` | boolean | `true` makes the record `suggested` whatever a decision says; default `false` |
+| `references` | list of strings | as for a plan |
 | `replaces` | string or null | the ANL id of the record this one replaces |
+| `review_date` | string or null | as for a plan |
+| `reference_checks` | list of tables | as for a plan |
 | `defaults` | list of strings | every default applied, each with exact wording |
 | `gap_notes` | list of strings | notes about missing or stale evidence |
 | `created` | string | `YYYY-MM-DD`, supplied by the caller |
@@ -171,7 +176,7 @@ Each indicator entry holds:
 
 ### 1.4 `dissect-decision/1`
 
-A decision is its OWN record, never fields on another record. Written by `dissect approve` or `dissect reject`.
+A decision is its OWN record, never fields on another record. Written by `dissect accept` or `dissect reject`.
 
 | Field | Type | Rule |
 |---|---|---|
@@ -179,17 +184,17 @@ A decision is its OWN record, never fields on another record. Written by `dissec
 | `id` | string | `DEC-NNNN`, four digits, sequential within the data folder |
 | `target` | string | the record ID this decision is about (a plan, label, or record ID; a decision is not decided) |
 | `target_sha256` | string | SHA-256 of the canonical JSON of the target record over the keys its schema defines (1.1.1) |
-| `decision` | string | `"approve"` or `"reject"` |
+| `decision` | string | `"accept"` or `"reject"` (decisions.md: a person accepts or rejects) |
 | `by` | string | the person who decided |
 | `date` | string | `YYYY-MM-DD` |
-| `reason` | string or null | required for reject; null for approve |
+| `reason` | string or null | required for reject; null for accept |
 
 A decision whose `target_sha256` does not match the current target's hash counts for nothing. It is reported as
 stale: the target carries a note `"stale: the decision was written against a different version of the record"`
 and the decision does not affect the computed state.
 
 The words `approved` and `rejected` are reserved for a decision carried by an authenticated record from the host.
-Authenticated records are not built in these slices. A decision written by `dissect approve` or `dissect reject`
+Authenticated records are not built in these slices. A decision written by `dissect accept` or `dissect reject`
 produces a state of `accepted-stated` or `rejected-stated`. Every output that shows a stated decision says in words
 that it is a claim written in a file: the record carries a note `"stated: this decision is a claim written in a file,
 not an authenticated record"`.
@@ -209,10 +214,12 @@ prints. Fields:
 | `records` | list of tables | each `{id, sample, plan_ref, indicators, classification, state, label}` |
 | `indicators` | list of tables | each `{type, value, found_in, confidence, record_id, state, label}` |
 | `techniques` | list of tables | each `{technique, record_id, confidence, state, label}` |
-| `labels` | list of tables | each `{label, record_id, state, label}` |
+| `labels` | list of tables | each `{label_id, record_id, state, label}`: `label_id` is the taxonomy label (a JSON object cannot hold `label` twice); `label` of every entry is its marking |
 
-Only `accepted-stated` records are marked as stated claims; others are labelled `draft` or `suggested`. DISSECT
-never writes into the private overlay or any library: a person or the host places the file.
+Only `accepted-stated` records are marked as stated claims; others are labelled `draft` or `suggested`. A rejected-stated or a
+superseded record is left out and counted in a note (ruling 9 of the reconciliation: its indicators must not reach a neighbour as
+leads); a text withheld in what is printed is named in a note. DISSECT never writes into the private overlay or any library: a
+person or the host places the file.
 
 ### 1.6 ID schemes
 
@@ -294,6 +301,40 @@ named with its reason in the answer's `notes`, and the command exits 3. Exit 2 o
 | A technique ID of unknown shape | gap note `"technique <id> has unknown shape"` |
 | `level` is an unknown token | kept as `"other"`; gap note `"level not in the known list, kept as other"` |
 | A required field is missing | gap note naming the field (`required field missing: <field>`); the file is kept, not refused |
+
+#### 2.4.1 The stored wordings (the one list)
+
+Every gap note and defaults row the library stores, and every gap it derives on a read, has one of these wordings; the checker holds
+the same list and a stored row in another wording is a note (S57). `<…>` is a name or a number; a name of something is the ID when it
+is plainly a token, else `x-` and 16 hex digits of the SHA-256 of its text, and a plan or label version is written `<id> version <N>`
+because a sentence holds no at-sign (ruling 7 of the reconciliation). A gap note is one printable line with no scheme and no `@`.
+
+| Wording | When |
+|---|---|
+| `<field> is not a list, read as empty` | a list field holds something else |
+| `id not of the form <prefix>.<slug>, read as <made>` | an ID of another shape was made over |
+| `version is not a whole number from 1 to 999999, read as 1` | |
+| `created is not a calendar date YYYY-MM-DD, read as the date of the add` | |
+| `review_date is not a calendar date YYYY-MM-DD, read as not stated` | |
+| `replaces is not an ID of this kind, read as not stated` | |
+| `step <n> in section <name> is not a table or a text, read as empty` | |
+| `step <n> in section <name> has an action_effect that is not read-only: read as not allowed` | |
+| `plan section <name> is not a list of steps, read as empty` | |
+| `sample is not a table, read as not stated` | |
+| `sample sha256 is not a SHA-256, read as not stated`; `sample size is not a whole number, read as not stated`; `sample file_kind is not a plan ID, read as not stated` | |
+| `plan_ref names no version and no plan of that ID is stored, read as not stated`; `plan_ref is not a plan ID and a version, read as not stated` | |
+| `indicator <N> is not a table, left out`; `indicator <N> is a file-hash that is not hexadecimal digits only: kept as text`; `indicator <N> was defanged at intake` | |
+| `indicator confidence not in the known list, read as low` | beside `indicator confidence not stated, read as low` |
+| `classification is not a table, read as not stated`; `classification confidence not stated or not in the known list, read as low` | |
+| `by_model is not true or false, read as true (the cautious reading)` | |
+| `finding <N> is not a table, left out`; `finding <N> section not in the known list, kept as other`; `finding <N> was defanged at intake` | |
+| `embedded item <N> has no SHA-256, read as not stated`; `embedded item <N> has no whole-number size, read as not stated` | |
+| `a number with a fraction was read as nothing: no float is stored` | a float was met |
+| `<reference> names no item of the <token> catalogue`; `<reference> names <N> items of the <token> catalogue: a person must choose` | 2.6 |
+| defaults: `version: 1 (default)`; `created: <date> (default, the date of the add)`; `plan_ref: <id> version <N> (default, the highest stored version)`; `by_model: false (default)`; `indicator confidence: low (default)`; `references: not checked (no catalogue for <token>)` | |
+
+The wordings of 2.4 and of the table in 6 complete the list. A gap that a read can derive from what is stored is derived again on
+every read (6); a stored list holds at most 20 gap notes and the rest is a counted cut.
 
 ### 2.5 Caps with counted cuts
 
@@ -389,6 +430,16 @@ The rule is by indicator `type`, so that a checker can apply it without guessing
 | `file-name`, `path`, `registry-key`, `mutex`, `text`, an unknown type | every `http://`, `https://`, `ftp://` anywhere in the value (any case) to `hxxp://`, `hxxps://`, `fxp://`; every `@` to `[@]`; a `.` is kept | `http://`, `https://` or `ftp://` in any case, or any `@` not inside `[@]` |
 | `file-hash` | nothing: the value must be hexadecimal digits only (32, 40 or 64 of them); any other value is kept as type `text` with a note | anything but hexadecimal digits |
 
+Two readings of the reconciliation hold for every row (rulings 7 and 8). **Look-alikes:** only the ASCII `[.]` and `[@]` are defanged
+forms; a value is judged as stored AND as its NFKC reading with the format and control characters removed, on both sides: it is live if
+either reading is. So a full-width dot or at-sign, a one-dot leader or a zero-width character inside a scheme cannot hide a live form,
+and a full-width bracket pair around a dot leaves a bare dot. Intake therefore reads a value as that reading BEFORE the rule is applied
+(the library's `defang` and the checker's `is_live` are held to agree by a seeded test over thousands of hostile values). **The `@` of
+`<id>@<version>`** is exempt from the at-sign rule ONLY in an ID-shaped field (`plan_ref`, `replaces`, `target`, `references`) and in an
+ID column of an output (`id`, `record_id`, `plan_ref`, `replaces`, `target`, `related`), and only for a value that is exactly such an ID;
+everywhere else, in a note, a sentence, a body of text or a finding, a bare `@` is live and is written `[@]` (so a text form shows
+`fk.script[@]1`).
+
 Rewriting is applied once and is idempotent: a value already defanged is stored unchanged and no note is added. When
 intake rewrites a value it adds the gap note `"indicator <N> was defanged at intake"`. A value is never rejected for
 being live: it is rewritten. The same rule is applied to every `where found` text and to every finding statement that
@@ -436,7 +487,9 @@ Every step has `action_effect` `read-only`. No tool names, no command lines.
 
 ### 5.4 Stop conditions
 
-A step that takes something apart (unpacking, decompressing, peeling layers) must have a `stop_condition` stating
+Which step takes something apart (one reading, library and checker): a step with `takes_apart` true; a step without the key in a
+section `deconstruct` or `extract`; never one with `takes_apart` false. (A heuristic over the words of a step is not used: it is not
+decidable from words.) A step that takes something apart (unpacking, decompressing, peeling layers) must have a `stop_condition` stating
 a depth or count limit in words (e.g. `"maximum nesting depth of 3"`, `"maximum 10 embedded files"`). A step with
 no stop condition where one is needed is a gap, stated with the wording `"step in section <name> has no stop condition"`.
 
@@ -461,9 +514,11 @@ Each gap is stated with its exact wording. Gaps are the library's main product a
 | A label with no naming rule | `"naming rule not stated"` | on `add label`, `get`, `list`, `gaps` |
 | A label with no proposal | `"proposal not stated"` | on `add label`, `get`, `list`, `gaps` |
 | A record with no sample | `"sample not stated"` | on `add record`, `get`, `list`, `gaps` |
-| A reference to a record that is not stored | `"<what> names missing <kind> <ID>"` | on `get`, `list`, `gaps` |
+| A reference to a plan, label or record that is not stored (`replaces`, a plan's `references`, a sample's `file_kind`) | `"<field> of <holder> names missing <kind> <ID>"`, e.g. `replaces of ANL-0006 names missing record ANL-0042`, `file_kind of ANL-0005 names missing plan fk.container-image`, `references of fk.office-document version 1 names missing label kind.office-document` | on `get`, `list`, `gaps` |
+| A record at or past its `review_date` when `--as-of` is given (question 3) | `"<holder> is due for review (review_date <D>)"` | on `get`, `gaps` |
+| A label used that is not stored, or not of the form of a label ID | `"label <name> used but not stored"` | as above |
 
-A gap is stated, never an error: a reference to a record that is not stored is this gap, and the record is still
+`gaps` lists every stored plan version, label version and record that has a gap, a superseded one too (its state is shown). A gap is stated, never an error: a reference to a record that is not stored is this gap, and the record is still
 stored (it may be added later). Only a cycle (a `replaces` chain that returns to itself, a record that replaces
 itself) is a hard problem: the checker reports it and a write that would add one is refused. A `replaces` that names
 a record that is not stored is a note. A gap never changes an exit code.
@@ -482,17 +537,17 @@ the file.
 Each entry in the `records` list holds: `{id, sample, plan_ref, indicators, classification, state, label}`.
 Each entry in the `indicators` list holds: `{type, value, found_in, confidence, record_id, state, label}`.
 Each entry in the `techniques` list holds: `{technique, record_id, confidence, state, label}`.
-Each entry in the `labels` list holds: `{label, record_id, state, label}`.
+Each entry in the `labels` list holds: `{label_id, record_id, state, label}`.
 
 ## Decisions
 
-### Approve
+### Accept
 
-`dissect approve ID --by N --date D --json` creates a `dissect-decision/1` record with `decision: "approve"`. The
+`dissect accept ID --by N --date D --json` creates a `dissect-decision/1` record with `decision: "accept"`. The
 decision is bound to the target record's hash: `target_sha256` is the SHA-256 of the target's canonical JSON over
 the keys its schema defines (1.1.1).
 
-Only a person approves or rejects a record. A model may draft content, but its suggestion is labelled `suggested`
+Only a person accepts or rejects a record. A model may draft content, but its suggestion is labelled `suggested`
 and counts for nothing until a person confirms it.
 
 ### Reject
@@ -513,9 +568,10 @@ No record stores a `state` field. Lifecycle state is COMPUTED on every read from
 
 | Condition (checked in this order; the first that holds gives the state) | Computed state |
 |---|---|
-| Another stored record names this one in `replaces` | `superseded` |
-| Some stored decision on this record (bound to the record's current hash) has a winning decision of `approve` | `accepted-stated` |
-| Every stored decision on this record has a winning decision of `reject` (and there is at least one) | `rejected-stated` |
+| Another stored record names this one in `replaces`, or a higher version of its ID is stored | `superseded` |
+| A record with `by_model` true (ruling 6 of the reconciliation: a decision on it changes nothing; a person takes a model's record by writing a NEW record that `replaces` it, with `by_model` false) | `suggested` |
+| The winning decision on this record is `accept` (family ruling 11: the non-stale one, bound to the record's current hash, with the later `date`, then the higher DEC number) | `accepted-stated` |
+| The winning decision on this record is `reject` | `rejected-stated` |
 | None of the above | `draft` |
 
 A winning decision is the non-stale decision on the record with the later `date`, then the higher DEC number. A
@@ -569,11 +625,10 @@ is `drafted`.
 | `list` | `[--kind K] [--state S] [--json]` | `library-answer/1` | done | — | refused | — |
 | `gaps` | `[--as-of D] [--json]` | `library-answer/1` | done | — | refused | — |
 | `template` | `KIND --json` | `library-answer/1` | done | — | refused | unknown kind |
-| `add` | `KIND FILE [--catalogue FILE] [--json]` | `library-answer/1` | done | some files unreadable, or cuts | refused (all unreadable, or duplicate ID) | no file readable |
-| `approve` | `ID --by N --date D [--json]` | `library-answer/1` | done | — | refused (duplicate ID) | unknown ID |
+| `add` | `FILE... --date D [--catalogue FILE] [--json]` | `library-answer/1` | done | some files unreadable, or cuts | refused (all unreadable, or duplicate ID) | no file readable |
+| `accept` | `ID --by N --date D [--json]` | `library-answer/1` | done | — | refused (duplicate ID) | unknown ID |
 | `reject` | `ID --by N --date D --reason R [--json]` | `library-answer/1` | done | — | refused (duplicate ID) | unknown ID |
 | `export` | `--for TOKEN [--as-of D] [--json]` | `library-answer/1` | done | — | refused | — |
-| `outcome check` | `FILE [--json]` | `library-answer/1` | clean | only notes | a hard problem | folder unreadable |
 | `check` | `[--data DIR] [--catalogue FILE]... [--as-of D] [--json]` | `library-answer/1` | clean | only notes | a hard problem | folder unreadable |
 
 ### Exit codes
@@ -617,10 +672,10 @@ Every command's output is a `library-answer/1` object per contract section 5:
 | Label | Meaning |
 |---|---|
 | `read-only` | the command reads data and changes nothing |
-| `changes` | the command writes a record (add, approve, reject) |
+| `changes` | the command writes a record (add, accept, reject) |
 | `destructive` | not used by DISSECT |
 
-Every DISSECT command is `read-only` except `add`, `approve` and `reject`, which are `changes`.
+Every DISSECT command is `read-only` except `add`, `accept` and `reject`, which are `changes`.
 
 ### `gaps` command
 
@@ -719,7 +774,7 @@ S08. No record holds a `state`, `trust_status` or `stale` field; these are compu
 S09. A state shown in an output equals the state derived from the records present.
 S10. A decision's `target_sha256` is the SHA-256 of the target record's canonical JSON; a decision whose hash does not match is reported as stale and does not affect computed state.
 S11. A stated decision is never shown without the word "stated" in the answer's notes.
-S12. `dissect approve` and `dissect reject` require `--by` and `--date` arguments.
+S12. `dissect accept` and `dissect reject` require `--by` and `--date` arguments.
 S13. A record's trust status is never `reviewed` or `tested` from a data file alone.
 S14. Every input file to `dissect add` produces either a stored record or a stated reason in the answer.
 S15. A file that is not valid TOML or JSON, not a table, or not the expected schema is unreadable; intake of several files stores the readable ones, names each unreadable file with its reason, and exits 3; exit 2 only when no file was readable.
@@ -805,7 +860,7 @@ person), `live-indicator` (a stored value that still looks live), `superseded-re
 with no step).
 
 Each scenario, once its steps have run, is judged by the checker (no hard problem, every answer through
-`check_answer`, every export through `check_export`) and then broken on a copy at least eight ways (a decision
+`check_answer`, every export through `check_findings`) and then broken on a copy at least eight ways (a decision
 naming a missing record, a decision of the wrong kind of target, a stored `state`, a replaces cycle, a hash that
 does not recompute, a live indicator value, a plan step with `action_effect` not `read-only`, a refang command):
 the checker must refuse every break.
@@ -887,6 +942,48 @@ and they override it where it says otherwise.
     breaks are refused by the independent checker, which is the oracle of the fuzz.
 13. **Sample addresses are in the documentation ranges only,** in tests as much as in data.
 
+## Points settled while building and checking (one table)
+
+The builder wrote 25 points of its own and the independent checker 25 of its own; they are folded here, each with the reading that now
+holds in the library and the checker both. B is a builder point, C a checker point; "wrong" names the side the reconciliation found
+wrong (docs/decisions.md, "Rulings of the reconciliation"). Where a row and an older section differ, the row wins.
+
+| # | Point | The reading that holds |
+|---|---|---|
+| 1 | The decision word (B1) | `accept` and `reject`; `approve` is not a word here (the design's old `approve` is replaced). `approved` and `rejected` do not exist (host-only). The checker was wrong to read `approve`. |
+| 2 | Versions of plans and labels (B2, C1) | `<id>@<version>`, integer 1 to 999999, default 1; the file `<id>@<version>.json`; `version` is a schema key and is hashed; a `version` key that disagrees with the file name is hard. The highest version is live; a lower one, or one another stored record of its kind names in `replaces`, is superseded. The checker was wrong to leave `version` out of the hash. |
+| 3 | The hash (B3, C5) | Family ruling 1 over every key of the field tables (`version`, `references`, `review_date`, `reference_checks`, `defaults`, `gap_notes`, `created` included); a decision binds to the whole stored record; a key not defined is a note. The checker was wrong to leave `references` and `review_date` out. |
+| 4 | The winning decision (B4, C8) | The non-stale decision with the later `date`, then the higher DEC number; standings `counts`, `outweighed`, `stale`, `superseded`, `orphan`, `unrecognised`, `not-listed`; a word that is not accept or reject counts for nothing (a note). |
+| 5 | `add` takes no KIND (B5) | `add FILE... --date D`; the kind is read from `schema`, else the ID prefix, else the keys; a decision file is unreadable (decisions are written by `accept` and `reject`). |
+| 6 | IDs (B6) | Records ANL-NNNN in the order of the sorted file names, highest plus one, a gap kept; a plan or label whose ID is not of the form is given one made from the file (a gap note). |
+| 7 | Exits of `add` (B7) | Some readable and some not, a cut, or a file refused: 3; none readable: 2; readable files all refused (a duplicate, a cycle, the checker): 1; a gap note is content (0). |
+| 8 | Unreadable (B8) | Not a regular file, a link, over 100,000 bytes, not UTF-8, a control character, not TOML or JSON, not a table, another schema; a stored file over 1 MiB, not JSON, of the wrong schema or named otherwise is left out with a note (3). |
+| 9 | Dry run (B9) | Without `--data` a writing command writes nothing (`written: false`); with `--data` the folder must exist (2). |
+| 10 | Steps (B10, C10, C11, C12) | `takes_apart` (true or false), else the section (`deconstruct`, `extract`); a step with no stop condition is a gap once per section. `action_effect` other than `read-only` is a HARD problem (S41): intake says the gap, the checker refuses the write, a shipped example holds none. A command shape in a step is a note only. The checker was wrong to judge by words; the library was wrong to keep such a step; the shipped example was wrong to hold one. |
+| 11 | The defanging rule (B11, C14, C15, C16) | 4.3 with: the scheme rewritten wherever `://` follows it; a value read as NFKC with format and control characters removed first; only ASCII `[.]` and `[@]` are defanged forms; a type word is lower-cased, an unknown type takes the text rule, a case or space variant is judged by both rows; a placeholder `[withheld: <class>]` of one of the seven classes is not a mismatch. The library was wrong not to fold before the rule. |
+| 12 | The at-sign of `<id>@<version>` (B12, C17) | Exempt only in an ID-shaped field or an ID column of an output, by exact shape; in a sentence, a note, a text form, an MCP text, a gap or a catalogue title it is `[@]`. |
+| 13 | The danger screen (B13) | A module (`dissectlib/danger.py`); stored text is not screened, every text is screened when shown; IDs, dates, techniques and 32, 40 and 64 digit hex are never withheld. |
+| 14 | `by_model` (B14, C7) | Not true or false reads as true with a gap; absent is false with the defaults row; true gives the state `suggested` whatever a decision says; only `superseded` outranks it; a person takes a model's record by a NEW record that `replaces` it with `by_model` false. The library was wrong to show it beside the state. |
+| 15 | Export (B15, C18, C19) | Rejected-stated and superseded records are left out and counted; `generated` and `as_of` are the `--as-of` date; the taxonomy label of a `labels` entry is `label_id`, `label` is the marking of every entry; a text withheld in what is printed is named in a note. The library was wrong to print no withheld note; the design wrongly repeated `label`. |
+| 16 | References (B16, C20) | `references` and `review_date` are keys of every kind; one row shape `{reference, checked, catalogue, item_sha256, reason}`; `catalogue` is null or `{library, version, content_sha256}`; the gap is prefixed by the reference. A `plan_ref` without a version is the highest stored version (a defaults row). The checker was wrong to read `catalogue` as a text. |
+| 17 | Sample, embedded, findings (B17, C3, C13) | A field not stated is null with a gap; a value present with another shape is hard; `file_kind` is a plan ID or a `kind.<slug>` label ID; a finding section that is not one of the seven is `other` with a gap; `found_in` is the key. The checker was wrong to call a null a hard problem. |
+| 18 | Gaps that depend on the folder (B18, C9, C2) | Derived again on every read, never stored, in the wording of 2.4.1 and 6; `gaps` lists every stored item with one (a superseded one too, as the checker reads it) and exits 0; a gap is neither a problem nor a note. The library was wrong to skip superseded items and to miss a plan's `references` and a label-shaped `file_kind`. |
+| 19 | `replaces` (B19, C2) | `<id>@<version>` (that one) or `<id>` (every stored version of it but itself and later ones of its own ID); a record names a record by its ANL ID; a cycle is hard and refused at `add`. Only `review-due` is a flag. |
+| 20 | The overlay (B20) | docs/context.md. |
+| 21 | Not built (B21) | `outcome check` and `dissect-outcome/1` (deferred); there is no `hash` command. The scenarios live in `tests/`. |
+| 22 | Listing (B22) | `list --kind` is plan, label, record or decision; `--state` takes a state or a trust word; a file in the folder not named as the library names its files is noted and never read. |
+| 23 | MCP (B23) | `dissect_export` takes `audience`; no tool takes `data`, `context`, a path, a name or a reason; no tool is named `check`. |
+| 24 | Staleness (B24, C10) | A stale reference and an unreadable snapshot are exit 3; staleness is never assumed fresh; no snapshot is a note that says so. |
+| 25 | A stored file edited by hand (B25) | A wrong type is read as empty with a note (3); a file nested more than 30 levels or holding a number that cannot be hashed is left out as damaged; a TOML file may begin with a table header. The checker reads the stored form and calls a wrong type hard; over a damaged folder the answers of the two sides are compared only for what holds whatever was stored. |
+| 26 | Required keys (C4) | Only `schema`, `id` and `content_hash` missing are hard; a missing `created` is a note; a wrong type of a defined key is hard. |
+| 27 | Decision targets (C6) | A record ID, `<id>@<n>` of a plan or label, or a bare plan or label ID (the highest stored version, with a note); anything else names nothing and is hard. |
+| 28 | `found_in` (C13) | The key of 1.3.1; "where found" is its description. |
+| 29 | Findings document (C19) | `generated` and `as_of` are both the `--as-of` date, or null. |
+| 30 | Caps (C21, C25) | A stored text over 1000 characters or a list over its cap is a note, not a problem; intake's file cap is 100,000 bytes, a stored file is read up to 1 MiB. |
+| 31 | Paths in answers (C22) | Only the data folder, its parent, the working folder, the home folder, the host and the user name are the machine's; a path that is an indicator's value is data. |
+| 32 | Reject without a reason (C23) | Hard; an accept that holds a reason is a note. |
+| 33 | Time (C24) | The checker reads no clock; a date after `--as-of` is a note; nothing is judged without `--as-of`. |
+
 ## Questions for the owner
 
 Each question states the default used unless told otherwise.
@@ -899,12 +996,12 @@ Each question states the default used unless told otherwise.
    Records past their review date are listed as gaps; lapsed authorities are listed as gaps.
 4. **Should the MCP server support a `dissect_add` tool?** Default: no. Add is a CLI-only command because it writes
    records and a person should be at the keyboard.
-5. **Should `dissect approve` and `dissect reject` be idempotent?** Default: yes. Approving an already-approved record
-   exits 0 with a note; rejecting an already-rejected record exits 0 with a note.
+5. **Should `dissect accept` and `dissect reject` be idempotent?** Default: yes. Accepting an already-accepted record
+   writes nothing and exits 0 with a note; rejecting an already-rejected record exits 0 with a note.
 6. **Should the `level` field be settable after intake?** Default: no, it is set at intake. Changing it requires
    writing a new record, which is a person's action outside DISSECT's commands.
 7. **Should `dissect export` include records with no decision?** Default: yes, all records are exported; those
-   without a winning approve decision are labelled `draft`.
+   without a winning accept decision are labelled `draft`.
 8. **Should `dissect export --for detect` include indicators from `suggested` records?** Default: yes, but they are
    labelled `suggested` and never as stated claims.
 9. **Should the classification confidence scale be three levels or numeric?** Default: three levels (`low`, `medium`,

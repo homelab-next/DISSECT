@@ -1,5 +1,8 @@
-"""The family rulings that hold here (design, "Family rulings that hold here"), one test each."""
+"""The family rulings that hold here (design, "Family rulings that hold here"), one test each; then the rulings of the reconciliation
+of the library and the independent checker (docs/decisions.md), one test each (class `Reconciliation`)."""
+import ast
 import json
+import re
 import unittest
 
 from dissectlib import canon, store, text
@@ -166,6 +169,149 @@ class Rulings(unittest.TestCase):
         path.write_text(path.read_text(encoding="utf-8") + " " * (1 << 20), encoding="utf-8")
         code, document, _ = inproc(["get", "ANL-0001", "--data", self.data])
         self.assertEqual((code, document["error"]["code"]), (2, "unknown-id"))
+
+
+class Reconciliation(unittest.TestCase):
+    """docs/decisions.md, "Rulings of the reconciliation": 1 to 9, one test each."""
+
+    def test_1_the_checker_keeps_its_own_file_reading_and_the_scan_names_both_exemptions(self):
+        from . import test_never_touches_a_sample as scan
+        self.assertEqual(scan.EXEMPT, ("safefile.py", "lint.py"))
+        # a third module that opens a file fails the scan
+        third = ast.parse("def f():\n    return open('x')\n")
+        names = {c.func.id for c in scan.calls(third) if isinstance(c.func, ast.Name)}
+        self.assertTrue(names & scan.FILE_ATTRS)
+        # the scan of the checker itself, run here as it is run there
+        result = unittest.TestResult()
+        for name in ("test_exactly_two_modules_reach_the_file_system_and_both_are_named",
+                     "test_the_checker_only_reads_and_is_reached_only_from_its_entries",
+                     "test_the_checker_follows_no_link_out_of_the_folder_and_writes_nothing"):
+            scan.Code(name).run(result)
+        self.assertEqual((result.failures, result.errors), ([], []))
+
+    def test_2_no_function_argument_command_or_tool_turns_a_defanged_value_live(self):
+        from . import test_defang
+        self.assertRegex("refang", test_defang.NoWayBack.WORDS)
+        self.assertRegex("to_live", test_defang.NoWayBack.WORDS)
+        self.assertNotRegex("defang", test_defang.NoWayBack.WORDS)          # a sentence or a name that defangs is not the thing
+        result = unittest.TestResult()
+        for name in ("test_no_name_says_refang", "test_no_command_argument_or_tool_has_such_a_name",
+                     "test_no_call_puts_a_dot_an_at_or_a_scheme_where_a_defanged_mark_was", "test_the_command_does_not_exist"):
+            test_defang.NoWayBack(name).run(result)
+        self.assertEqual((result.failures, result.errors), ([], []))
+        # a replace of `[.]` by `.` in code is found by the scan
+        tree = ast.parse("x.replace('[' + '.]', '.')\ny.replace('[.]', '.')")
+        found = [c for c in ast.walk(tree) if isinstance(c, ast.Call) and len(c.args) == 2 and isinstance(c.args[0], ast.Constant)
+                 and "[.]" in c.args[0].value and c.args[1].value in test_defang.NoWayBack.BACK]
+        self.assertEqual(len(found), 1)
+
+    def test_3_one_temporary_folder_helper_and_one_code_reading_guard(self):
+        from .support import REPO
+        users = []
+        for path in sorted((REPO / "tests").glob("*.py")):
+            tree = ast.parse(path.read_text(encoding="utf-8"))
+            if any((isinstance(n, ast.Attribute) and n.attr in ("mkdtemp", "TemporaryDirectory", "rmtree"))
+                   or (isinstance(n, ast.Name) and n.id in ("mkdtemp", "TemporaryDirectory", "rmtree")) for n in ast.walk(tree)):
+                users.append(path.name)
+        self.assertEqual(users, ["support.py"])      # the one helper (the guard only names what it forbids, in strings)
+        guards = [p.name for p in sorted((REPO / "tests").glob("*.py")) if "FORB" + "IDDEN =" in p.read_text(encoding="utf-8")]
+        self.assertEqual(guards, ["test_tmp_hygiene.py"])
+
+    def test_4_the_hash_is_over_every_key_the_schema_defines_and_the_design_tables_hold_them(self):
+        from dissectlib import lint
+        from dissectlib.model import KEYS
+        from .support import REPO
+        for kind in ("plan", "label", "record"):
+            self.assertEqual(set(lint.DEFINED[kind]), set(KEYS[kind]) - {"content_hash"}, kind)
+        self.assertEqual(set(lint.DEFINED["decision"]), set(KEYS["decision"]))
+        design = (REPO / "docs" / "design.md").read_text(encoding="utf-8")
+        for key in ("version", "references", "review_date", "reference_checks"):
+            self.assertRegex(design, rf"\| `{key}` \|", key)
+        self.assertEqual(lint.check_folder(str(__import__("tests.support", fromlist=["x"]).EXAMPLES))[0], [])   # the hashes agree
+
+    def test_5_gaps_exit_0_are_not_notes_and_the_wordings_are_one_list_in_the_design(self):
+        from dissectlib import lint
+        from .support import EXAMPLES, REPO
+        code, document, _ = inproc(["gaps", "--as-of", "2026-12-01"])
+        self.assertEqual(code, 0)
+        problems, notes = lint.check_folder(str(EXAMPLES))
+        self.assertFalse([n for n in notes + problems if "names missing" in n and "S57" not in n and "S53" not in n])
+        design = (REPO / "docs" / "design.md").read_text(encoding="utf-8")
+        section = design[design.index("#### 2.4.1"):design.index("### 2.5")]
+        rows = re.findall(r"`([^`]+)`", section)
+        stored = set()
+        for sub in ("plans", "labels", "records"):
+            for path in sorted((EXAMPLES / sub).iterdir()):
+                f = json.loads(path.read_text(encoding="utf-8"))
+                stored.update(f["gap_notes"] + f["defaults"])
+        def pattern(row):
+            return re.compile("".join(".+?" if part.startswith("<") else re.escape(part) for part in re.split(r"(<[^>]+>)", row)) + r"\Z")
+        patterns = [pattern(r) for r in rows]
+        for row in sorted(stored):
+            if row.startswith("step in section") or row.endswith("not stated") or row.startswith(("plan section", "technique ", "record ", "classification has")):
+                continue         # the wordings of 2.4 and 6, not of 2.4.1
+            self.assertTrue(any(p.match(row) for p in patterns), f"not in the one list: {row}")
+        for row in stored:
+            self.assertFalse(any(token in row for token in ("@", "ht" + "tp")), row)       # a stored sentence holds no at-sign
+
+    def test_6_a_models_record_is_suggested_whatever_a_decision_says_and_only_superseded_outranks_it(self):
+        from dissectlib import lint
+        root = tmp(self)
+        data = root / "data"
+        data.mkdir()
+        inproc(["add", write(root, "p.json", plan()), write(root, "m.json", record(by_model=True)), "--date", "2026-01-02", "--data", data])
+        for word, extra in (("accept", []), ("reject", ["--reason", "no"])):
+            inproc([word, "ANL-0001", "--by", "A", "--date", "2026-01-03", *extra, "--data", data])
+            listed = {r["id"]: r["state"] for r in inproc(["list", "--data", data])[1]["data"]["items"] if r["kind"] != "decision"}
+            self.assertEqual(listed["ANL-0001"], "suggested", word)
+            self.assertEqual(lint.derive_states(str(data))["ANL-0001"], "suggested")
+        inproc(["add", write(root, "n.json", record(by_model=False, replaces="ANL-0001")), "--date", "2026-01-04", "--data", data])
+        inproc(["accept", "ANL-0002", "--by", "A", "--date", "2026-01-05", "--data", data])
+        listed = {r["id"]: r["state"] for r in inproc(["list", "--data", data])[1]["data"]["items"] if r["kind"] != "decision"}
+        self.assertEqual((listed["ANL-0001"], listed["ANL-0002"]), ("superseded", "accepted-stated"))
+        self.assertEqual({k: v for k, v in lint.derive_states(str(data)).items() if k.startswith("ANL")}, {"ANL-0001": "superseded", "ANL-0002": "accepted-stated"})
+
+    def test_7_the_at_of_an_id_and_version_is_exempt_only_in_an_id_column_by_exact_shape(self):
+        from dissectlib import defang, lint
+        exact = "fk.script@1"
+        self.assertEqual(defang.guard({"id": exact, "plan_ref": exact, "note": exact, "title": "a " + exact}),
+                         {"id": exact, "plan_ref": exact, "note": "fk.script[@]1", "title": "a fk.script[@]1"})
+        self.assertEqual(lint._scan_output(exact, "id"), [])
+        self.assertTrue(lint._scan_output("x" + exact, "id") and lint._scan_output(exact, "notes") and lint._scan_output(exact + ".x", "id"))
+        # in a stored record: a finding that holds one is hard, a plan_ref that is exactly one is not
+        root = tmp(self)
+        data = root / "data"
+        data.mkdir()
+        inproc(["add", write(root, "p.json", plan()), write(root, "r.json", record(findings=[{"section": "identify", "text": "see " + exact}])),
+                "--date", "2026-01-02", "--data", data])
+        self.assertEqual(json.loads((data / "records" / "ANL-0001.json").read_text(encoding="utf-8"))["findings"][0]["text"], "see fk.script[@]1")
+        self.assertEqual(lint.check_folder(str(data))[0], [])
+        stored = json.loads((data / "records" / "ANL-0001.json").read_text(encoding="utf-8"))
+        stored["findings"][0]["text"] = "see " + exact
+        stored["content_hash"] = canon.sha256({k: v for k, v in stored.items() if k != "content_hash"})
+        (data / "records" / "ANL-0001.json").write_text(json.dumps(stored), encoding="utf-8")
+        self.assertTrue([p for p in lint.check_folder(str(data))[0] if p.startswith("S42")])
+
+    def test_8_only_ascii_brackets_are_defanged_and_a_value_is_judged_as_stored_and_as_its_reading(self):
+        from dissectlib import defang, lint
+        fullwidth = "a\uff3b.\uff3db"                      # a, a full-width bracket pair around a dot, b
+        self.assertTrue(lint.is_live(fullwidth, "domain"))
+        self.assertTrue(lint.is_live("a\uff0eb", "domain"))   # a full-width dot reads as a dot
+        self.assertTrue(lint.is_live(HT := "ht" + "tp", "text") is False and lint.is_live(HT + ":\u200b//x", "text"))
+        for value in (fullwidth, "a\uff0eb", "x\uff20y"):
+            kept, out, _ = defang.indicator("email", value)
+            self.assertFalse(lint.is_live(out, kept), value)
+        self.assertEqual(defang.indicator("domain", "a.b")[1], "a[.]b")
+
+    def test_9_an_export_leaves_rejected_and_superseded_records_out_and_counts_them(self):
+        from dissectlib import lint
+        code, document, _ = inproc(["export", "--for", "detect"])
+        shown = {r["id"] for r in document["data"]["records"]}
+        self.assertNotIn("ANL-0005", shown)                     # rejected-stated
+        self.assertTrue(any("left out: 1 rejected-stated and 0 superseded" in n for n in document["notes"]))
+        broken = json.loads(json.dumps(document["data"]))
+        broken["records"].append({**broken["records"][0], "id": "ANL-0005", "state": "rejected-stated", "label": "draft"})
+        self.assertTrue([p for p in lint.check_findings(broken, str(__import__("tests.support", fromlist=["x"]).EXAMPLES)) if "leaves rejected" in p])
 
 
 if __name__ == "__main__":

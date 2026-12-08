@@ -28,4 +28,13 @@
 
 ## The independent checker
 
-An independent checker is being written by another author from the design alone, in another working copy. It is not here: `dissectlib/checkhook.py: check_before_write(folder_view)` is its hook, called once per real write with the folder as it would be after the write, and returns `[]` until the checker is wired in. The scenarios' deliberate breaks of a stored folder, which the checker must refuse, wait for it.
+`dissectlib/lint.py` was written by another author from the design alone: standard library only, no `dissectlib` import (its syntax tree is tested in `test_lint_independent.py`). It is wired in three ways. `dissectlib/checkhook.py: check_before_write(folder_view)` calls it once per real write with the folder as it would be after the write, and a hard problem the write would add refuses it (exit 1, the reasons, nothing written). `dissect check [--data DIR] [--catalogue FILE]... [--as-of D] [--json]` runs it over a data folder (0 clean, 3 only notes, 1 a hard problem, 2 folder unreadable). And the tests use it as the judge: `tests/judge.py: verdict(argv, document)` holds every `--json` answer to `lint.check_answer`, every export to `lint.check_findings`, every shown state to `lint.derive_states` and every `gaps` answer to `lint.derive_gaps`. `tests/support.py: inproc` calls it for every answer of every test and of every fuzz step, and `tests/scenarios.py` for every scenario step.
+
+| File | What it proves |
+|---|---|
+| `test_lint*.py`, `lintdata.py` | the checker on its own: every invariant fires on its wrong folder, a leaf mutation of each key, the answer and findings checks |
+| `test_two_judges.py` | `dissectlib.defang` and `lint.is_live` agree over thousands of seeded hostile values per indicator type: defang's output is never live, never trips `scan_text`, is idempotent; a value the checker calls live is always changed |
+| `test_scenario_breaks.py`, `breaks.py` | every scenario ends clean for the checker and is broken on a copy more than ten ways, each refused: of the stored folder (a live value of each indicator type, a live scheme in a finding, a `path`, `bytes`, `content` or `base64` key under `sample`, a sample hash of the wrong shape, a step that is not read-only, a hash that does not recompute, a stored computed field, a decision naming a missing record, a record changed after its acceptance, a float, a control character, a cycle) and of a printed findings document or answer |
+| `test_rulings.py` (`Reconciliation`) | one test for each ruling of the reconciliation (docs/decisions.md) |
+
+The shipped examples lint clean: `dissect check` exits 3 with two notes once the two snapshots are given (a `replaces` that names nothing stored, an indicator type outside the vocabulary: both on purpose) and four without them (the staleness of two checked references is not known).
