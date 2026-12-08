@@ -798,8 +798,6 @@ def _check_plans(m, rep, snaps):
                                 "summary": _isstr, "references": _liststr, "replaces": _opt_str,
                                 "defaults": _liststr, "gap_notes": _liststr},
                optional=PLAN_SECTIONS + ("created", "reference_checks"), kind="plan")
-        for field in ("title", "summary"):
-            pass
         _steps(rep, file, rec)
         refs = rec.get("references") if isinstance(rec.get("references"), list) else []
         if len(refs) > 50:
@@ -969,7 +967,7 @@ def _check_decisions(m, rep, as_of):
         file, rec = m.nodes[key]
         _generic(rep, file, rec, "decision")
         _shape(rep, file, rec, {"schema": lambda x: x == "dissect-decision/1", "id": _isstr, "target": _isstr,
-                                "target_sha256": _hex, "by": lambda x: _isstr(x) and bool(x.strip()),
+                                "target_sha256": _hex, "decision": _isstr, "by": lambda x: _isstr(x) and bool(x.strip()),
                                 "date": _date, "reason": _opt_str}, optional=("content_hash",), kind="decision")
         for field in ("by", "date", "target", "target_sha256"):
             if field not in rec:
@@ -1065,13 +1063,6 @@ def _reference_checks(rep, file, rec, snaps, refs):
                 rep.soft(where, "unchecked and no reason is given", "S31")
 
 
-def _check_order(rep, m):
-    for kind in ("plan", "label"):
-        for (k, rid), vers in m.versions.items():
-            if k == kind and vers != sorted(set(vers)):
-                rep.hard(ID_CODE[kind], rid, "duplicate version")
-
-
 def check_folder(path, catalogues=(), as_of=None):
     """Check a data folder: returns (problems, notes), each a sorted list of one-line texts. `catalogues` are
     library-catalogue/1 files (or parsed documents). A folder that cannot be read raises FolderUnreadable."""
@@ -1154,8 +1145,7 @@ def _lookup(m, ident):
             if kind == "record":
                 key = ("record", base, 1)
                 return key if ver is None and key in m.nodes else None
-            return m.highest(kind, base) if ver is None else (("%s" % kind, base, ver) if (kind, base, ver) in m.nodes
-                                                              else None)
+            return m.highest(kind, base) if ver is None else ((kind, base, ver) if (kind, base, ver) in m.nodes else None)
     return None
 
 
@@ -1175,8 +1165,10 @@ def _common_text_checks(document, folder, notes, problems, data_text_ok=True):
     names = _machine_names(folder)
     where = _machine_paths(folder)
     texts = list(_strings(document))
+    data = document.get("data")
+    body = data.get("text") if isinstance(data, dict) and isinstance(data.get("text"), str) else None
     for t in texts:
-        if _hidden(t, newline_ok=False) and t != (document.get("data") or {}).get("text"):
+        if _hidden(t, newline_ok=(t == body)):
             problems.append("S32 a text holds a control or format character")
         if "Traceback (most recent call last)" in t:
             problems.append("S19 a traceback is in the answer")
@@ -1195,11 +1187,20 @@ def _common_text_checks(document, folder, notes, problems, data_text_ok=True):
     return texts
 
 
+_VERSIONED_ID = re.compile(r"(?<![\w.@-])(?:fk|cap|fam|kind)\.[a-z][a-z0-9-]{1,30}@[1-9]\d*(?![\w@]|\.\w)")
+
+
+def _scan_output(text):
+    """scan_text for a text an output prints: a plan or label version is shown as `<id>@<version>`, and that `@` is the
+    design's own separator, not an at-sign of an address. Nothing else is excused."""
+    return scan_text(_VERSIONED_ID.sub("ID", text))
+
+
 def _live_everywhere(document, problems):
     for t in _strings(document):
         if _is_placeholder(t):
             continue
-        for hit in scan_text(t):
+        for hit in _scan_output(t):
             problems.append(f"S43 a text holds {hit}: no output prints a live form")
     for d in _dicts(document):
         t, v = d.get("type"), d.get("value")
