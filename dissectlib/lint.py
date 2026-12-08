@@ -1504,7 +1504,7 @@ def check_findings(document, path, as_of=None, target=None):
         _entry_state(m, node, e, add, e["record_id"])
         cls = m.rec(node).get("classification")
         techs = cls.get("techniques") if isinstance(cls, dict) and isinstance(cls.get("techniques"), list) else []
-        if e.get("technique") not in techs:
+        if e.get("technique") not in techs and not (_isstr(e.get("technique")) and _is_placeholder(e["technique"])):
             add(f"S38 {e['record_id']}: technique {fold_line(str(e.get('technique')), 30)} is not in its stored classification")
         elif isinstance(cls, dict) and e.get("confidence") not in (cls.get("confidence"), None, "low") \
                 or (isinstance(cls, dict) and e.get("confidence") == "low" and cls.get("confidence") not in ("low", None)
@@ -1519,7 +1519,7 @@ def check_findings(document, path, as_of=None, target=None):
         cls = m.rec(node).get("classification")
         labs = cls.get("labels") if isinstance(cls, dict) and isinstance(cls.get("labels"), list) else []
         lab = e.get("label_id") if "label_id" in e else e.get("label")      # design 7.1: `label_id` is the taxonomy label
-        if not (_isstr(lab) and lab in labs):
+        if not (_isstr(lab) and (lab in labs or _is_placeholder(lab))):      # a withheld text stands for what was stored
             add(f"S38 {e['record_id']}: a label is not in its stored classification")
     if target == "detect":
         for t in _strings(document):

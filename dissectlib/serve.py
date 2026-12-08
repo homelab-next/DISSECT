@@ -254,7 +254,7 @@ def gaps(library, limit=None, snaps=None):
             found.append({"id": item.id, "kind": item.kind, "title": item.title, "state": item.state,
                           "gaps": [shown.line(g, "a gap") for g in lines],
                           "flags": library.derived.flags.get(entry.key, [])})
-            notes += shown.notes
+            notes += shown.notes + item.notes
     shown_rows = found[:limit]
     more = len(found) - len(shown_rows)
     data = {"total": len(found), "items": shown_rows, "more": more}

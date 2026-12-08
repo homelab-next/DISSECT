@@ -66,6 +66,7 @@ def verdict(argv, document):
     if argv[0] == "gaps" and document.get("ok") is True:
         # a withheld gap stands for a stored one; a record at the cap of 20 stored gap notes has the rest cut and counted at intake
         listed = {r["id"]: {g for g in r.get("gaps", []) if not g.startswith("[withheld:")} for r in _rows(document)}
+        hidden = {r["id"]: len([g for g in r.get("gaps", []) if g.startswith("[withheld:")]) for r in _rows(document)}
         derived = {}
         for g in gaps:
             derived.setdefault(g["id"], set()).add(g["gap"])
@@ -74,7 +75,7 @@ def verdict(argv, document):
             for ident, wants in derived.items():
                 ident_listed = [k for k in listed if k == ident or k.split("@")[0] == ident and ident not in listed]
                 have = listed.get(ident, set())
-                for w in sorted(wants - have):
+                for w in sorted(wants - have)[hidden.get(ident, 0):]:
                     if len(stored.get(ident, [])) >= 20:
                         continue
                     found.append(f"gap not listed: {ident}: {w}")
