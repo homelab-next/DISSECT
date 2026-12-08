@@ -1,0 +1,21 @@
+{
+ "content_hash": "a644f70af5540aa43aa7d8e913456ee7c8f1912cc87cb3058bc02747668b20b2",
+ "created": "2026-01-02",
+ "defaults": [
+  "created: 2026-01-02 (default, the date of the add)"
+ ],
+ "definition": "The file is described as arranging to start again after a restart.",
+ "gap_notes": [],
+ "id": "cap.persistence",
+ "naming_rule": "A capability label names what the file can do, in one lower-case word group joined by hyphens.",
+ "proposal": "A person proposes a new label by writing a label file with a definition and a naming rule and adding it; it counts as a draft until accepted.",
+ "reference_checks": [],
+ "references": [],
+ "replaces": null,
+ "review_date": null,
+ "schema": "dissect-label/1",
+ "techniques": [
+  "T1547"
+ ],
+ "version": 1
+}

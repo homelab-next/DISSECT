@@ -1,0 +1,51 @@
+schema = "dissect-plan/1"
+id = "fk.native-executable"
+version = 1
+title = "Native executable"
+summary = "A program in a native binary format, studied as text and structure only."
+references = ["kind.native-executable", "T1027"]
+
+[[identify]]
+text = "Note the file type from its header."
+record = "the file type as the header names it"
+
+[[identify]]
+text = "Record the size in bytes and the SHA-256 of the file."
+record = "size and SHA-256"
+
+[[deconstruct]]
+text = "List embedded items by hash."
+stop_condition = "Stop after three layers."
+record = "each embedded item as a hash and a size"
+
+[[inspect]]
+text = "Note the sections and their sizes from the header table."
+record = "section names and sizes"
+
+[[inspect]]
+text = "Note the library names the header lists."
+record = "the library names"
+
+[[study]]
+text = "Read the readable text and note any part of it that names a host, an address or a file."
+record = "each such part and where it sits"
+
+[[extract]]
+text = "Copy each embedded item's hash and size into the record."
+stop_condition = "Stop after ten embedded items."
+record = "the hashes and sizes"
+
+[[classify]]
+text = "Choose the labels of the taxonomy that fit what was seen."
+record = "the labels chosen"
+
+[[classify]]
+text = "State what further evidence would change the judgement."
+record = "what would change the judgement"
+
+[[handling]]
+text = "Keep the file in the isolated place and out of shared storage."
+
+[[handling]]
+text = "Note who handled it and on what date."
+record = "who and when"

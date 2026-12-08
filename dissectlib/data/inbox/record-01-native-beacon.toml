@@ -1,0 +1,51 @@
+schema = "dissect-record/1"
+plan_ref = "fk.native-executable@1"
+by = "A. Analyst"
+references = ["detect:DET-0001"]
+
+[sample]
+sha256 = "72ba6c9d9b9d3a12a997b88b98ba60c6aeea0d40830d727b7d154e7dc630f160"
+size = 19
+file_kind = "fk.native-executable"
+
+[[findings]]
+section = "identify"
+text = "A native executable of the usual header kind."
+
+[[findings]]
+section = "study"
+text = "Readable text names a host, an address and a web path."
+
+[[indicators]]
+type = "domain"
+value = "c2[.]example[.]com"
+found_in = "the readable text"
+confidence = "high"
+
+[[indicators]]
+type = "url"
+value = "hxxp://updates[.]example[.]org/check.php"
+found_in = "the readable text"
+confidence = "medium"
+
+[[indicators]]
+type = "address"
+value = "198[.]51[.]100[.]23"
+found_in = "the readable text"
+confidence = "medium"
+
+[[indicators]]
+type = "file-hash"
+value = "df15a1f8036fcba3e5f5a2d9d3007a7354d56b852d3ee2eb0e1be6dbef92f16e"
+found_in = "embedded item 1"
+confidence = "high"
+
+[[embedded]]
+sha256 = "df15a1f8036fcba3e5f5a2d9d3007a7354d56b852d3ee2eb0e1be6dbef92f16e"
+size = 24
+
+[classification]
+labels = ["cap.network-beacon", "fam.exampleware"]
+techniques = ["T1071"]
+confidence = "medium"
+would_change = "A capture showing no contact with the named host would lower the confidence."

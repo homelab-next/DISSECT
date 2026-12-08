@@ -1,0 +1,19 @@
+{
+ "content_hash": "c950119693b244b7383f3701e8bce72191fc3e130f99132ff386fb9b2a055aeb",
+ "created": "2026-01-02",
+ "defaults": [
+  "created: 2026-01-02 (default, the date of the add)"
+ ],
+ "definition": "An invented family name used only in examples.",
+ "gap_notes": [],
+ "id": "fam.exampleware",
+ "naming_rule": "A family label is the family's public name in lower case, joined by hyphens.",
+ "proposal": "A person proposes a new label by writing a label file with a definition and a naming rule and adding it; it counts as a draft until accepted.",
+ "reference_checks": [],
+ "references": [],
+ "replaces": null,
+ "review_date": null,
+ "schema": "dissect-label/1",
+ "techniques": [],
+ "version": 1
+}

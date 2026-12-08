@@ -1,0 +1,23 @@
+{
+ "content_hash": "64844e9936d056e90e68bf5562579dbeccd6f1fe18f6813232e76aed74ca2937",
+ "created": "2026-01-02",
+ "defaults": [
+  "created: 2026-01-02 (default, the date of the add)"
+ ],
+ "definition": "",
+ "gap_notes": [
+  "definition not stated",
+  "naming rule not stated",
+  "proposal not stated"
+ ],
+ "id": "fam.sampleware",
+ "naming_rule": "",
+ "proposal": "",
+ "reference_checks": [],
+ "references": [],
+ "replaces": null,
+ "review_date": null,
+ "schema": "dissect-label/1",
+ "techniques": [],
+ "version": 1
+}

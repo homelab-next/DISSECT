@@ -1,0 +1,38 @@
+schema = "dissect-plan/1"
+id = "fk.archive"
+version = 1
+title = "Archive"
+references = ["T1027"]
+
+[[identify]]
+text = "Note the file type from its header."
+record = "the file type as the header names it"
+
+[[identify]]
+text = "Record the size in bytes and the SHA-256 of the file."
+record = "size and SHA-256"
+
+[[deconstruct]]
+text = "List the members the archive's index states, by name, size and hash."
+stop_condition = "Stop after two nested levels and 200 members."
+record = "the member list"
+
+[[inspect]]
+text = "Note any member whose name is longer than the others or ends in two extensions."
+record = "such names"
+
+[[study]]
+text = "Compare the sizes the index states with the total size."
+record = "any difference"
+
+[[extract]]
+text = "List each member that is itself an archive."
+record = "the nested archives"
+
+[[classify]]
+text = "Choose the labels of the taxonomy that fit what was seen."
+record = "the labels chosen"
+
+[[classify]]
+text = "State what further evidence would change the judgement."
+record = "what would change the judgement"

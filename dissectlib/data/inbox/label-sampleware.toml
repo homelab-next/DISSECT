@@ -1,0 +1,4 @@
+schema = "dissect-label/1"
+id = "fam.sampleware"
+version = 1
+techniques = []

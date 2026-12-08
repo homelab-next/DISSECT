@@ -1,0 +1,92 @@
+{
+ "classify": [
+  {
+   "action_effect": "read-only",
+   "record": "the labels chosen",
+   "stop_condition": null,
+   "takes_apart": false,
+   "text": "Choose the labels of the taxonomy that fit what was seen."
+  },
+  {
+   "action_effect": "read-only",
+   "record": "what would change the judgement",
+   "stop_condition": null,
+   "takes_apart": false,
+   "text": "State what further evidence would change the judgement."
+  }
+ ],
+ "content_hash": "83c0057e2099159dd5efb1d29750cffe9fe7738cbe327a1639bafa4f258069e6",
+ "created": "2026-01-03",
+ "deconstruct": [
+  {
+   "action_effect": "read-only",
+   "record": "the member list",
+   "stop_condition": "Stop after two nested levels and 200 members.",
+   "takes_apart": true,
+   "text": "List the members the archive's index states, by name, size and hash."
+  }
+ ],
+ "defaults": [
+  "created: 2026-01-03 (default, the date of the add)"
+ ],
+ "extract": [
+  {
+   "action_effect": "read-only",
+   "record": "the nested archives",
+   "stop_condition": null,
+   "takes_apart": true,
+   "text": "List each member that is itself an archive."
+  }
+ ],
+ "gap_notes": [
+  "summary not stated",
+  "step in section extract has no stop condition",
+  "plan section handling has no step"
+ ],
+ "handling": [],
+ "id": "fk.archive",
+ "identify": [
+  {
+   "action_effect": "read-only",
+   "record": "the file type as the header names it",
+   "stop_condition": null,
+   "takes_apart": false,
+   "text": "Note the file type from its header."
+  },
+  {
+   "action_effect": "read-only",
+   "record": "size and SHA-256",
+   "stop_condition": null,
+   "takes_apart": false,
+   "text": "Record the size in bytes and the SHA-256 of the file."
+  }
+ ],
+ "inspect": [
+  {
+   "action_effect": "read-only",
+   "record": "such names",
+   "stop_condition": null,
+   "takes_apart": false,
+   "text": "Note any member whose name is longer than the others or ends in two extensions."
+  }
+ ],
+ "reference_checks": [],
+ "references": [
+  "T1027"
+ ],
+ "replaces": null,
+ "review_date": null,
+ "schema": "dissect-plan/1",
+ "study": [
+  {
+   "action_effect": "read-only",
+   "record": "any difference",
+   "stop_condition": null,
+   "takes_apart": false,
+   "text": "Compare the sizes the index states with the total size."
+  }
+ ],
+ "summary": "",
+ "title": "Archive",
+ "version": 1
+}

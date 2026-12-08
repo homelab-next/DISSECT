@@ -1,0 +1,70 @@
+{
+ "by": "C. Analyst",
+ "by_model": false,
+ "classification": {
+  "confidence": "low",
+  "labels": [
+   "cap.file-staging"
+  ],
+  "techniques": [
+   "T1074"
+  ],
+  "would_change": "A member list that matches the total size would lower the confidence."
+ },
+ "content_hash": "71c882371208fd47990b95127005102204385926b9acf577fb086cce7d20c3b2",
+ "created": "2026-01-05",
+ "defaults": [
+  "by_model: false (default)",
+  "created: 2026-01-05 (default, the date of the add)"
+ ],
+ "embedded": [
+  {
+   "sha256": "400d9d3b85074795f5bfc89381f5a261bf7fe08bd7997ce9554b8938bbcfaa7c",
+   "size": 24
+  },
+  {
+   "sha256": "7828f24dc5b14ab6ff920cbcf30d63a8ef264b9388fc7b6a9c454882f40f3133",
+   "size": 24
+  }
+ ],
+ "findings": [
+  {
+   "section": "deconstruct",
+   "text": "Two members, one of them another archive."
+  },
+  {
+   "section": "study",
+   "text": "The index sizes do not add up to the total."
+  }
+ ],
+ "gap_notes": [
+  "indicator type service-name not in the known list, kept as stated",
+  "indicator 2 is a file-hash that is not hexadecimal digits only: kept as text"
+ ],
+ "id": "ANL-0005",
+ "indicators": [
+  {
+   "confidence": "low",
+   "found_in": "member names",
+   "type": "service-name",
+   "value": "ExampleSyncService"
+  },
+  {
+   "confidence": "low",
+   "found_in": "member names",
+   "type": "text",
+   "value": "not a digest at all"
+  }
+ ],
+ "plan_ref": "fk.archive@1",
+ "reference_checks": [],
+ "references": [],
+ "replaces": null,
+ "review_date": null,
+ "sample": {
+  "file_kind": "fk.container-image",
+  "sha256": "037cc0ca893fbbbba05329612aab6bd4b9b8d9f48f6f46ee0bf751bf3bbb9715",
+  "size": 20
+ },
+ "schema": "dissect-record/1"
+}

@@ -1,0 +1,40 @@
+schema = "dissect-record/1"
+plan_ref = "fk.office-document@1"
+by = "A model draft"
+by_model = true
+references = ["detect:DET-0404"]
+
+[sample]
+sha256 = "8e165bc8a53ee889c53d7d72d130b55766e69c87c504bf499c29a5c6d23c99d0"
+size = 21
+file_kind = "fk.office-document"
+
+[[findings]]
+section = "inspect"
+text = "One linked part named in the package."
+
+[[findings]]
+section = "study"
+text = "The body asks the reader to enable content."
+
+[[indicators]]
+type = "url"
+value = "hxxps://docs[.]example[.]invalid/form"
+found_in = "the linked part"
+confidence = "low"
+
+[[indicators]]
+type = "domain"
+value = "docs[.]example[.]invalid"
+found_in = "the linked part"
+confidence = "low"
+
+[[embedded]]
+sha256 = "99fd5d7007f120f06e6a31b579f9417a801ff91cb36ef332a75ea8dbf188bb3f"
+size = 24
+
+[classification]
+labels = ["cap.obfuscation"]
+techniques = ["T1566"]
+confidence = "low"
+would_change = "A person reading the linked part and finding it empty would remove the label."

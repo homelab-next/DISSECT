@@ -1,0 +1,92 @@
+{
+ "by": "A. Analyst",
+ "by_model": false,
+ "classification": {
+  "confidence": "medium",
+  "labels": [
+   "cap.network-beacon",
+   "fam.exampleware"
+  ],
+  "techniques": [
+   "T1071"
+  ],
+  "would_change": "A capture showing no contact with the named host would lower the confidence."
+ },
+ "content_hash": "a448bbc4e90b4adba76df3c56313698555b4d96c588ed24950557341b9b3f560",
+ "created": "2026-01-05",
+ "defaults": [
+  "by_model: false (default)",
+  "created: 2026-01-05 (default, the date of the add)"
+ ],
+ "embedded": [
+  {
+   "sha256": "df15a1f8036fcba3e5f5a2d9d3007a7354d56b852d3ee2eb0e1be6dbef92f16e",
+   "size": 24
+  }
+ ],
+ "findings": [
+  {
+   "section": "identify",
+   "text": "A native executable of the usual header kind."
+  },
+  {
+   "section": "study",
+   "text": "Readable text names a host, an address and a web path."
+  }
+ ],
+ "gap_notes": [
+  "indicator 2 was defanged at intake"
+ ],
+ "id": "ANL-0001",
+ "indicators": [
+  {
+   "confidence": "high",
+   "found_in": "the readable text",
+   "type": "domain",
+   "value": "c2[.]example[.]com"
+  },
+  {
+   "confidence": "medium",
+   "found_in": "the readable text",
+   "type": "url",
+   "value": "hxxp://updates[.]example[.]org/check[.]php"
+  },
+  {
+   "confidence": "medium",
+   "found_in": "the readable text",
+   "type": "address",
+   "value": "198[.]51[.]100[.]23"
+  },
+  {
+   "confidence": "high",
+   "found_in": "embedded item 1",
+   "type": "file-hash",
+   "value": "df15a1f8036fcba3e5f5a2d9d3007a7354d56b852d3ee2eb0e1be6dbef92f16e"
+  }
+ ],
+ "plan_ref": "fk.native-executable@1",
+ "reference_checks": [
+  {
+   "catalogue": {
+    "content_sha256": "29ffd1b68b64c91b3240cb2d4b898a7e1415d87416b04a8990bc7915851bb44e",
+    "library": "detect",
+    "version": "0.1.0"
+   },
+   "checked": true,
+   "item_sha256": "bee8c67a6bc2af712bfbe4fb4c8994217b0c6d6eb04e04f25acdc58295748ea1",
+   "reason": null,
+   "reference": "detect:DET-0001"
+  }
+ ],
+ "references": [
+  "detect:DET-0001"
+ ],
+ "replaces": null,
+ "review_date": null,
+ "sample": {
+  "file_kind": "fk.native-executable",
+  "sha256": "72ba6c9d9b9d3a12a997b88b98ba60c6aeea0d40830d727b7d154e7dc630f160",
+  "size": 19
+ },
+ "schema": "dissect-record/1"
+}

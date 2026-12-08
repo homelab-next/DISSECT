@@ -1,0 +1,21 @@
+{
+ "content_sha256": "45116fa3703e5714fc1840e42073af3d7b3ddc5b7671aa689b297de1a15622df",
+ "items": [
+  {
+   "id": "HUNT-0007",
+   "kind": "rule",
+   "sha256": "2c14398f750916136cd04475a0a890533bd310b09ecbd8d5a983a46b23febb15",
+   "title": "Invented item"
+  },
+  {
+   "id": "HUNT-0008",
+   "kind": "rule",
+   "sha256": "5a9dccf63ebf9582929724d1e12aaf248eb61abc947e1fb36d83536caf331789",
+   "title": "Invented item"
+  }
+ ],
+ "library": "hunt",
+ "schema": "library-catalogue/1",
+ "version": "0.1.0",
+ "vocab": {}
+}

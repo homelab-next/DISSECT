@@ -1,0 +1,113 @@
+{
+ "classify": [
+  {
+   "action_effect": "read-only",
+   "record": "the labels chosen",
+   "stop_condition": null,
+   "takes_apart": false,
+   "text": "Choose the labels of the taxonomy that fit what was seen."
+  },
+  {
+   "action_effect": "read-only",
+   "record": "what would change the judgement",
+   "stop_condition": null,
+   "takes_apart": false,
+   "text": "State what further evidence would change the judgement."
+  }
+ ],
+ "content_hash": "68b83dbdfea3768e631934449875d09fb0e30ff0dea161baf53de11c897a151c",
+ "created": "2026-01-03",
+ "deconstruct": [
+  {
+   "action_effect": "read-only",
+   "record": "the hashes and sizes",
+   "stop_condition": "Stop after 10 embedded files.",
+   "takes_apart": true,
+   "text": "List embedded files by hash."
+  }
+ ],
+ "defaults": [
+  "created: 2026-01-03 (default, the date of the add)"
+ ],
+ "extract": [
+  {
+   "action_effect": "read-only",
+   "record": "the addresses",
+   "stop_condition": "Stop after twenty actions.",
+   "takes_apart": true,
+   "text": "Copy each address named in an action into the record."
+  }
+ ],
+ "gap_notes": [
+  "title not stated",
+  "step 2 in section inspect has an action_effect that is not read-only: read as not allowed"
+ ],
+ "handling": [
+  {
+   "action_effect": "read-only",
+   "record": null,
+   "stop_condition": null,
+   "takes_apart": false,
+   "text": "Keep the file in the isolated place and out of shared storage."
+  },
+  {
+   "action_effect": "read-only",
+   "record": "who and when",
+   "stop_condition": null,
+   "takes_apart": false,
+   "text": "Note who handled it and on what date."
+  }
+ ],
+ "id": "fk.portable-document",
+ "identify": [
+  {
+   "action_effect": "read-only",
+   "record": "the file type as the header names it",
+   "stop_condition": null,
+   "takes_apart": false,
+   "text": "Note the file type from its header."
+  },
+  {
+   "action_effect": "read-only",
+   "record": "size and SHA-256",
+   "stop_condition": null,
+   "takes_apart": false,
+   "text": "Record the size in bytes and the SHA-256 of the file."
+  }
+ ],
+ "inspect": [
+  {
+   "action_effect": "read-only",
+   "record": "the object names",
+   "stop_condition": null,
+   "takes_apart": false,
+   "text": "Note the objects that hold scripts, forms or launch actions, by name."
+  },
+  {
+   "action_effect": "changes",
+   "record": "the page count",
+   "stop_condition": null,
+   "takes_apart": false,
+   "text": "Record the page count."
+  }
+ ],
+ "reference_checks": [],
+ "references": [
+  "T1204"
+ ],
+ "replaces": null,
+ "review_date": null,
+ "schema": "dissect-plan/1",
+ "study": [
+  {
+   "action_effect": "read-only",
+   "record": "each address shown",
+   "stop_condition": null,
+   "takes_apart": false,
+   "text": "Read the visible text and note any address it shows."
+  }
+ ],
+ "summary": "A document in a portable page format, read as a list of objects.",
+ "title": "",
+ "version": 1
+}

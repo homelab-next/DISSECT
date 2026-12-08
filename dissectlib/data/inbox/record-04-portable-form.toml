@@ -1,0 +1,43 @@
+schema = "dissect-record/1"
+plan_ref = "fk.portable-document@1"
+by = "B. Reviewer"
+references = ["hunt:HUNT-0007"]
+
+[sample]
+sha256 = "4ba2dc71de278ee177070ce528bfe7a16acaf4b278ba550a99bc69ba60c9cd20"
+size = 20
+file_kind = "fk.portable-document"
+
+[[findings]]
+section = "identify"
+text = "A document in a portable page format, two pages."
+
+[[findings]]
+section = "inspect"
+text = "One launch action naming an address."
+
+[[findings]]
+section = "extract"
+text = "One address in the action."
+
+[[indicators]]
+type = "domain"
+value = "files[.]example[.]com"
+found_in = "the launch action"
+confidence = "medium"
+
+[[indicators]]
+type = "file-hash"
+value = "0123456789abcdef0123456789abcdef"
+found_in = "the embedded item"
+confidence = "medium"
+
+[[embedded]]
+sha256 = "400d9d3b85074795f5bfc89381f5a261bf7fe08bd7997ce9554b8938bbcfaa7c"
+size = 24
+
+[classification]
+labels = ["fam.sampleware"]
+techniques = ["T1204"]
+confidence = "medium"
+would_change = "An embedded item that is empty would lower the confidence."

@@ -1,0 +1,10 @@
+{
+ "by": "A. Lead",
+ "date": "2026-01-08",
+ "decision": "accept",
+ "id": "DEC-0003",
+ "reason": null,
+ "schema": "dissect-decision/1",
+ "target": "ANL-0001",
+ "target_sha256": "5071106dca7ef221a55aac5d52736898129231551b686d77478666980ec1458e"
+}

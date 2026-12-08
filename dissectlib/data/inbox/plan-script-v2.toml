@@ -1,0 +1,52 @@
+schema = "dissect-plan/1"
+id = "fk.script"
+version = 2
+title = "Script"
+summary = "A script in a text language, read as text and never run; the second version also lists each name it assembles."
+references = ["kind.script", "T1059"]
+replaces = "fk.script@1"
+
+[[identify]]
+text = "Note the file type from its header."
+record = "the file type as the header names it"
+
+[[identify]]
+text = "Record the size in bytes and the SHA-256 of the file."
+record = "size and SHA-256"
+
+[[deconstruct]]
+text = "Note each layer of text that wraps another layer, one by one."
+stop_condition = "Stop after three layers."
+record = "the layer count"
+
+[[inspect]]
+text = "Read the script as text from top to bottom."
+record = "what it says it does"
+
+[[study]]
+text = "Note every host, address or file name the text names."
+record = "each name and its line"
+
+[[study]]
+text = "Note each name the text builds from parts."
+record = "the name as built"
+
+[[extract]]
+text = "List each encoded block by length and hash."
+stop_condition = "Stop after ten blocks."
+record = "the blocks as lengths and hashes"
+
+[[classify]]
+text = "Choose the labels of the taxonomy that fit what was seen."
+record = "the labels chosen"
+
+[[classify]]
+text = "State what further evidence would change the judgement."
+record = "what would change the judgement"
+
+[[handling]]
+text = "Keep the file in the isolated place and out of shared storage."
+
+[[handling]]
+text = "Note who handled it and on what date."
+record = "who and when"

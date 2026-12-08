@@ -1,0 +1,7 @@
+schema = "dissect-label/1"
+id = "cap.persistence"
+version = 1
+definition = "The file is described as arranging to start again after a restart."
+naming_rule = "A capability label names what the file can do, in one lower-case word group joined by hyphens."
+techniques = ["T1547"]
+proposal = "A person proposes a new label by writing a label file with a definition and a naming rule and adding it; it counts as a draft until accepted."

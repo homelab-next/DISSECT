@@ -1,0 +1,112 @@
+{
+ "by": "A. Analyst",
+ "by_model": false,
+ "classification": {
+  "confidence": "medium",
+  "labels": [
+   "cap.obfuscation",
+   "cap.persistence",
+   "fam.exampleware"
+  ],
+  "techniques": [
+   "T1059",
+   "T1547"
+  ],
+  "would_change": "Finding that the registry key is created by another file would move the persistence label to that file."
+ },
+ "content_hash": "dbaffa17f1f9303d98f57d7f765c183d44ed09491b220c82e068288dce73d414",
+ "created": "2026-01-05",
+ "defaults": [
+  "by_model: false (default)",
+  "created: 2026-01-05 (default, the date of the add)",
+  "references: not checked (no catalogue for clear)"
+ ],
+ "embedded": [],
+ "findings": [
+  {
+   "section": "identify",
+   "text": "A script in a text language."
+  },
+  {
+   "section": "deconstruct",
+   "text": "Two layers of encoded text, then plain text."
+  },
+  {
+   "section": "study",
+   "text": "The plain text names a mail address, a file name, a path and a registry key."
+  }
+ ],
+ "gap_notes": [],
+ "id": "ANL-0002",
+ "indicators": [
+  {
+   "confidence": "low",
+   "found_in": "plain text",
+   "type": "email",
+   "value": "ops[@]example[.]org"
+  },
+  {
+   "confidence": "medium",
+   "found_in": "the name the text gives itself",
+   "type": "file-name",
+   "value": "invoice_march.js"
+  },
+  {
+   "confidence": "medium",
+   "found_in": "plain text",
+   "type": "path",
+   "value": "%TEMP%\\stage\\notes.txt"
+  },
+  {
+   "confidence": "low",
+   "found_in": "plain text",
+   "type": "registry-key",
+   "value": "Software\\ExampleCorp\\Settings\\Startup"
+  },
+  {
+   "confidence": "medium",
+   "found_in": "plain text",
+   "type": "mutex",
+   "value": "ExampleMutex_7f3a"
+  },
+  {
+   "confidence": "low",
+   "found_in": "plain text",
+   "type": "text",
+   "value": "a ping string appears before each request"
+  },
+  {
+   "confidence": "medium",
+   "found_in": "plain text",
+   "type": "domain",
+   "value": "update[.]example[.]test"
+  },
+  {
+   "confidence": "medium",
+   "found_in": "plain text",
+   "type": "address",
+   "value": "203[.]0[.]113[.]9"
+  }
+ ],
+ "plan_ref": "fk.script@1",
+ "reference_checks": [
+  {
+   "catalogue": null,
+   "checked": false,
+   "item_sha256": null,
+   "reason": "references: not checked (no catalogue for clear)",
+   "reference": "clear:CLR-0009"
+  }
+ ],
+ "references": [
+  "clear:CLR-0009"
+ ],
+ "replaces": null,
+ "review_date": null,
+ "sample": {
+  "file_kind": "fk.script",
+  "sha256": "fe754ba30e939dd65b4b3a65db5e057bc53ee6b59adf5b1307a0ecc3777c6cdf",
+  "size": 19
+ },
+ "schema": "dissect-record/1"
+}

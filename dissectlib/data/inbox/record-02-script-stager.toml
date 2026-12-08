@@ -1,0 +1,75 @@
+schema = "dissect-record/1"
+plan_ref = "fk.script@1"
+by = "A. Analyst"
+references = ["clear:CLR-0009"]
+
+[sample]
+sha256 = "fe754ba30e939dd65b4b3a65db5e057bc53ee6b59adf5b1307a0ecc3777c6cdf"
+size = 19
+file_kind = "fk.script"
+
+[[findings]]
+section = "identify"
+text = "A script in a text language."
+
+[[findings]]
+section = "deconstruct"
+text = "Two layers of encoded text, then plain text."
+
+[[findings]]
+section = "study"
+text = "The plain text names a mail address, a file name, a path and a registry key."
+
+[[indicators]]
+type = "email"
+value = "ops[@]example[.]org"
+found_in = "plain text"
+confidence = "low"
+
+[[indicators]]
+type = "file-name"
+value = "invoice_march.js"
+found_in = "the name the text gives itself"
+confidence = "medium"
+
+[[indicators]]
+type = "path"
+value = "%TEMP%\\stage\\notes.txt"
+found_in = "plain text"
+confidence = "medium"
+
+[[indicators]]
+type = "registry-key"
+value = "Software\\ExampleCorp\\Settings\\Startup"
+found_in = "plain text"
+confidence = "low"
+
+[[indicators]]
+type = "mutex"
+value = "ExampleMutex_7f3a"
+found_in = "plain text"
+confidence = "medium"
+
+[[indicators]]
+type = "text"
+value = "a ping string appears before each request"
+found_in = "plain text"
+confidence = "low"
+
+[[indicators]]
+type = "domain"
+value = "update[.]example[.]test"
+found_in = "plain text"
+confidence = "medium"
+
+[[indicators]]
+type = "address"
+value = "203[.]0[.]113[.]9"
+found_in = "plain text"
+confidence = "medium"
+
+[classification]
+labels = ["cap.obfuscation", "cap.persistence", "fam.exampleware"]
+techniques = ["T1059", "T1547"]
+confidence = "medium"
+would_change = "Finding that the registry key is created by another file would move the persistence label to that file."

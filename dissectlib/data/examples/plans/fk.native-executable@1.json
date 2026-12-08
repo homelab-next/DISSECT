@@ -1,0 +1,111 @@
+{
+ "classify": [
+  {
+   "action_effect": "read-only",
+   "record": "the labels chosen",
+   "stop_condition": null,
+   "takes_apart": false,
+   "text": "Choose the labels of the taxonomy that fit what was seen."
+  },
+  {
+   "action_effect": "read-only",
+   "record": "what would change the judgement",
+   "stop_condition": null,
+   "takes_apart": false,
+   "text": "State what further evidence would change the judgement."
+  }
+ ],
+ "content_hash": "681c293cdf07505f31126d06fc99ca0e7da1d44c9fdd2aa5b7fdcfd3cdb0ea60",
+ "created": "2026-01-03",
+ "deconstruct": [
+  {
+   "action_effect": "read-only",
+   "record": "each embedded item as a hash and a size",
+   "stop_condition": "Stop after three layers.",
+   "takes_apart": true,
+   "text": "List embedded items by hash."
+  }
+ ],
+ "defaults": [
+  "created: 2026-01-03 (default, the date of the add)"
+ ],
+ "extract": [
+  {
+   "action_effect": "read-only",
+   "record": "the hashes and sizes",
+   "stop_condition": "Stop after ten embedded items.",
+   "takes_apart": true,
+   "text": "Copy each embedded item's hash and size into the record."
+  }
+ ],
+ "gap_notes": [],
+ "handling": [
+  {
+   "action_effect": "read-only",
+   "record": null,
+   "stop_condition": null,
+   "takes_apart": false,
+   "text": "Keep the file in the isolated place and out of shared storage."
+  },
+  {
+   "action_effect": "read-only",
+   "record": "who and when",
+   "stop_condition": null,
+   "takes_apart": false,
+   "text": "Note who handled it and on what date."
+  }
+ ],
+ "id": "fk.native-executable",
+ "identify": [
+  {
+   "action_effect": "read-only",
+   "record": "the file type as the header names it",
+   "stop_condition": null,
+   "takes_apart": false,
+   "text": "Note the file type from its header."
+  },
+  {
+   "action_effect": "read-only",
+   "record": "size and SHA-256",
+   "stop_condition": null,
+   "takes_apart": false,
+   "text": "Record the size in bytes and the SHA-256 of the file."
+  }
+ ],
+ "inspect": [
+  {
+   "action_effect": "read-only",
+   "record": "section names and sizes",
+   "stop_condition": null,
+   "takes_apart": false,
+   "text": "Note the sections and their sizes from the header table."
+  },
+  {
+   "action_effect": "read-only",
+   "record": "the library names",
+   "stop_condition": null,
+   "takes_apart": false,
+   "text": "Note the library names the header lists."
+  }
+ ],
+ "reference_checks": [],
+ "references": [
+  "kind.native-executable",
+  "T1027"
+ ],
+ "replaces": null,
+ "review_date": null,
+ "schema": "dissect-plan/1",
+ "study": [
+  {
+   "action_effect": "read-only",
+   "record": "each such part and where it sits",
+   "stop_condition": null,
+   "takes_apart": false,
+   "text": "Read the readable text and note any part of it that names a host, an address or a file."
+  }
+ ],
+ "summary": "A program in a native binary format, studied as text and structure only.",
+ "title": "Native executable",
+ "version": 1
+}

@@ -1,0 +1,10 @@
+{
+ "by": "A. Lead",
+ "date": "2026-01-04",
+ "decision": "accept",
+ "id": "DEC-0001",
+ "reason": null,
+ "schema": "dissect-decision/1",
+ "target": "fk.script@1",
+ "target_sha256": "92225c275607f6d01d4aeb70fd79d46a6c893e76899aeff9b4a7f9f0db92d2b4"
+}

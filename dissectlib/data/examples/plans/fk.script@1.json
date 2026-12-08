@@ -1,0 +1,104 @@
+{
+ "classify": [
+  {
+   "action_effect": "read-only",
+   "record": "the labels chosen",
+   "stop_condition": null,
+   "takes_apart": false,
+   "text": "Choose the labels of the taxonomy that fit what was seen."
+  },
+  {
+   "action_effect": "read-only",
+   "record": "what would change the judgement",
+   "stop_condition": null,
+   "takes_apart": false,
+   "text": "State what further evidence would change the judgement."
+  }
+ ],
+ "content_hash": "aef413d1b62775806ec960b99f066a59d3a6fb1fbaa6379a0551f821081687ef",
+ "created": "2026-01-03",
+ "deconstruct": [
+  {
+   "action_effect": "read-only",
+   "record": "the layer count",
+   "stop_condition": "Stop after three layers.",
+   "takes_apart": true,
+   "text": "Note each layer of text that wraps another layer, one by one."
+  }
+ ],
+ "defaults": [
+  "created: 2026-01-03 (default, the date of the add)"
+ ],
+ "extract": [
+  {
+   "action_effect": "read-only",
+   "record": "the blocks as lengths and hashes",
+   "stop_condition": "Stop after ten blocks.",
+   "takes_apart": true,
+   "text": "List each encoded block by length and hash."
+  }
+ ],
+ "gap_notes": [],
+ "handling": [
+  {
+   "action_effect": "read-only",
+   "record": null,
+   "stop_condition": null,
+   "takes_apart": false,
+   "text": "Keep the file in the isolated place and out of shared storage."
+  },
+  {
+   "action_effect": "read-only",
+   "record": "who and when",
+   "stop_condition": null,
+   "takes_apart": false,
+   "text": "Note who handled it and on what date."
+  }
+ ],
+ "id": "fk.script",
+ "identify": [
+  {
+   "action_effect": "read-only",
+   "record": "the file type as the header names it",
+   "stop_condition": null,
+   "takes_apart": false,
+   "text": "Note the file type from its header."
+  },
+  {
+   "action_effect": "read-only",
+   "record": "size and SHA-256",
+   "stop_condition": null,
+   "takes_apart": false,
+   "text": "Record the size in bytes and the SHA-256 of the file."
+  }
+ ],
+ "inspect": [
+  {
+   "action_effect": "read-only",
+   "record": "what it says it does",
+   "stop_condition": null,
+   "takes_apart": false,
+   "text": "Read the script as text from top to bottom."
+  }
+ ],
+ "reference_checks": [],
+ "references": [
+  "kind.script",
+  "T1059"
+ ],
+ "replaces": null,
+ "review_date": null,
+ "schema": "dissect-plan/1",
+ "study": [
+  {
+   "action_effect": "read-only",
+   "record": "each name and its line",
+   "stop_condition": null,
+   "takes_apart": false,
+   "text": "Note every host, address or file name the text names."
+  }
+ ],
+ "summary": "A script in a text language, read as text and never run.",
+ "title": "Script",
+ "version": 1
+}

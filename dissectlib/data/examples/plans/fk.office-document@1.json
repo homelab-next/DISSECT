@@ -1,0 +1,104 @@
+{
+ "classify": [
+  {
+   "action_effect": "read-only",
+   "record": "the labels chosen",
+   "stop_condition": null,
+   "takes_apart": false,
+   "text": "Choose the labels of the taxonomy that fit what was seen."
+  },
+  {
+   "action_effect": "read-only",
+   "record": "what would change the judgement",
+   "stop_condition": null,
+   "takes_apart": false,
+   "text": "State what further evidence would change the judgement."
+  }
+ ],
+ "content_hash": "6fea184a514706e1bec219b51cff68e4dfbed6d31ae870ff808a763d7567e83b",
+ "created": "2026-01-03",
+ "deconstruct": [
+  {
+   "action_effect": "read-only",
+   "record": "the part list",
+   "stop_condition": "Stop after 50 parts or two nested levels.",
+   "takes_apart": true,
+   "text": "List the parts held inside the package by name, size and hash."
+  }
+ ],
+ "defaults": [
+  "created: 2026-01-03 (default, the date of the add)"
+ ],
+ "extract": [
+  {
+   "action_effect": "read-only",
+   "record": "the links",
+   "stop_condition": "Stop after twenty links.",
+   "takes_apart": true,
+   "text": "Copy each linked address into the record."
+  }
+ ],
+ "gap_notes": [],
+ "handling": [
+  {
+   "action_effect": "read-only",
+   "record": null,
+   "stop_condition": null,
+   "takes_apart": false,
+   "text": "Keep the file in the isolated place and out of shared storage."
+  },
+  {
+   "action_effect": "read-only",
+   "record": "who and when",
+   "stop_condition": null,
+   "takes_apart": false,
+   "text": "Note who handled it and on what date."
+  }
+ ],
+ "id": "fk.office-document",
+ "identify": [
+  {
+   "action_effect": "read-only",
+   "record": "the file type as the header names it",
+   "stop_condition": null,
+   "takes_apart": false,
+   "text": "Note the file type from its header."
+  },
+  {
+   "action_effect": "read-only",
+   "record": "size and SHA-256",
+   "stop_condition": null,
+   "takes_apart": false,
+   "text": "Record the size in bytes and the SHA-256 of the file."
+  }
+ ],
+ "inspect": [
+  {
+   "action_effect": "read-only",
+   "record": "the names of such parts",
+   "stop_condition": null,
+   "takes_apart": false,
+   "text": "Note whether any part is a macro part or a linked part, by name."
+  }
+ ],
+ "reference_checks": [],
+ "references": [
+  "kind.office-document",
+  "T1566"
+ ],
+ "replaces": null,
+ "review_date": null,
+ "schema": "dissect-plan/1",
+ "study": [
+  {
+   "action_effect": "read-only",
+   "record": "the request, if any",
+   "stop_condition": null,
+   "takes_apart": false,
+   "text": "Read the text of the visible body and note anything that asks the reader to enable content."
+  }
+ ],
+ "summary": "A document in a packaged office format, read as a list of parts.",
+ "title": "Office document",
+ "version": 1
+}

@@ -1,0 +1,7 @@
+schema = "dissect-label/1"
+id = "fam.exampleware"
+version = 1
+definition = "An invented family name used only in examples."
+naming_rule = "A family label is the family's public name in lower case, joined by hyphens."
+techniques = []
+proposal = "A person proposes a new label by writing a label file with a definition and a naming rule and adding it; it counts as a draft until accepted."

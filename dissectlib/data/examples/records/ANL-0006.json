@@ -1,0 +1,55 @@
+{
+ "by": "",
+ "by_model": false,
+ "classification": {
+  "confidence": "low",
+  "labels": [
+   "cap.unlisted-trick"
+  ],
+  "techniques": [
+   "T10"
+  ],
+  "would_change": ""
+ },
+ "content_hash": "b00aef4b2e154d9c78391bc925cc54a8ae1acfb71010b445cd41e7d2b1dcc94e",
+ "created": "2026-01-05",
+ "defaults": [
+  "indicator confidence: low (default)",
+  "by_model: false (default)",
+  "created: 2026-01-05 (default, the date of the add)"
+ ],
+ "embedded": [],
+ "findings": [
+  {
+   "section": "study",
+   "text": "A short script with one name."
+  }
+ ],
+ "gap_notes": [
+  "sample not stated",
+  "indicator confidence not stated, read as low",
+  "technique T10 has unknown shape",
+  "classification has no would_change",
+  "record names no author"
+ ],
+ "id": "ANL-0006",
+ "indicators": [
+  {
+   "confidence": "low",
+   "found_in": "the script",
+   "type": "file-name",
+   "value": "thin_note.txt"
+  }
+ ],
+ "plan_ref": null,
+ "reference_checks": [],
+ "references": [],
+ "replaces": "ANL-0042",
+ "review_date": null,
+ "sample": {
+  "file_kind": null,
+  "sha256": null,
+  "size": null
+ },
+ "schema": "dissect-record/1"
+}

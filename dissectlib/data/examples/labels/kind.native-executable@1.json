@@ -1,0 +1,19 @@
+{
+ "content_hash": "6d68f2759ecfe6f4f0bcb2d0be9755e2950381cb89f0b8b4dd37d95a3c1a9473",
+ "created": "2026-01-02",
+ "defaults": [
+  "created: 2026-01-02 (default, the date of the add)"
+ ],
+ "definition": "A file kind: a program in a native binary format.",
+ "gap_notes": [],
+ "id": "kind.native-executable",
+ "naming_rule": "A kind label repeats a plan's file kind in lower case.",
+ "proposal": "A person proposes a new label by writing a label file with a definition and a naming rule and adding it; it counts as a draft until accepted.",
+ "reference_checks": [],
+ "references": [],
+ "replaces": null,
+ "review_date": null,
+ "schema": "dissect-label/1",
+ "techniques": [],
+ "version": 1
+}

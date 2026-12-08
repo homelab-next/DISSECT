@@ -1,0 +1,43 @@
+schema = "dissect-record/1"
+plan_ref = "fk.archive@1"
+by = "C. Analyst"
+references = []
+
+[sample]
+sha256 = "037cc0ca893fbbbba05329612aab6bd4b9b8d9f48f6f46ee0bf751bf3bbb9715"
+size = 20
+file_kind = "fk.container-image"
+
+[[findings]]
+section = "deconstruct"
+text = "Two members, one of them another archive."
+
+[[findings]]
+section = "study"
+text = "The index sizes do not add up to the total."
+
+[[indicators]]
+type = "service-name"
+value = "ExampleSyncService"
+found_in = "member names"
+confidence = "low"
+
+[[indicators]]
+type = "file-hash"
+value = "not a digest at all"
+found_in = "member names"
+confidence = "low"
+
+[[embedded]]
+sha256 = "400d9d3b85074795f5bfc89381f5a261bf7fe08bd7997ce9554b8938bbcfaa7c"
+size = 24
+
+[[embedded]]
+sha256 = "7828f24dc5b14ab6ff920cbcf30d63a8ef264b9388fc7b6a9c454882f40f3133"
+size = 24
+
+[classification]
+labels = ["cap.file-staging"]
+techniques = ["T1074"]
+confidence = "low"
+would_change = "A member list that matches the total size would lower the confidence."

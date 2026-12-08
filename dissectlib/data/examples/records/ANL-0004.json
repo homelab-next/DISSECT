@@ -1,0 +1,81 @@
+{
+ "by": "B. Reviewer",
+ "by_model": false,
+ "classification": {
+  "confidence": "medium",
+  "labels": [
+   "fam.sampleware"
+  ],
+  "techniques": [
+   "T1204"
+  ],
+  "would_change": "An embedded item that is empty would lower the confidence."
+ },
+ "content_hash": "9f94c7b168890a8b4cc707abea30994b37d6d47c2d6a2f54e40aba4a81d60628",
+ "created": "2026-01-05",
+ "defaults": [
+  "by_model: false (default)",
+  "created: 2026-01-05 (default, the date of the add)"
+ ],
+ "embedded": [
+  {
+   "sha256": "400d9d3b85074795f5bfc89381f5a261bf7fe08bd7997ce9554b8938bbcfaa7c",
+   "size": 24
+  }
+ ],
+ "findings": [
+  {
+   "section": "identify",
+   "text": "A document in a portable page format, two pages."
+  },
+  {
+   "section": "inspect",
+   "text": "One launch action naming an address."
+  },
+  {
+   "section": "extract",
+   "text": "One address in the action."
+  }
+ ],
+ "gap_notes": [],
+ "id": "ANL-0004",
+ "indicators": [
+  {
+   "confidence": "medium",
+   "found_in": "the launch action",
+   "type": "domain",
+   "value": "files[.]example[.]com"
+  },
+  {
+   "confidence": "medium",
+   "found_in": "the embedded item",
+   "type": "file-hash",
+   "value": "0123456789abcdef0123456789abcdef"
+  }
+ ],
+ "plan_ref": "fk.portable-document@1",
+ "reference_checks": [
+  {
+   "catalogue": {
+    "content_sha256": "45116fa3703e5714fc1840e42073af3d7b3ddc5b7671aa689b297de1a15622df",
+    "library": "hunt",
+    "version": "0.1.0"
+   },
+   "checked": true,
+   "item_sha256": "2c14398f750916136cd04475a0a890533bd310b09ecbd8d5a983a46b23febb15",
+   "reason": null,
+   "reference": "hunt:HUNT-0007"
+  }
+ ],
+ "references": [
+  "hunt:HUNT-0007"
+ ],
+ "replaces": null,
+ "review_date": null,
+ "sample": {
+  "file_kind": "fk.portable-document",
+  "sha256": "4ba2dc71de278ee177070ce528bfe7a16acaf4b278ba550a99bc69ba60c9cd20",
+  "size": 20
+ },
+ "schema": "dissect-record/1"
+}

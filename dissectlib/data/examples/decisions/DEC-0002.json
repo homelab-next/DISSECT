@@ -1,0 +1,10 @@
+{
+ "by": "A. Lead",
+ "date": "2026-01-07",
+ "decision": "accept",
+ "id": "DEC-0002",
+ "reason": null,
+ "schema": "dissect-decision/1",
+ "target": "fk.native-executable@1",
+ "target_sha256": "26b842ca98a9b27a2f5686cbc94d585dd6594b921fef202d2e7e03e600159b1f"
+}

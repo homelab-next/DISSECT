@@ -1,0 +1,17 @@
+schema = "dissect-record/1"
+references = []
+replaces = "ANL-0042"
+
+[[findings]]
+section = "study"
+text = "A short script with one name."
+
+[[indicators]]
+type = "file-name"
+value = "thin_note.txt"
+found_in = "the script"
+
+[classification]
+labels = ["cap.unlisted-trick"]
+techniques = ["T10"]
+confidence = "low"

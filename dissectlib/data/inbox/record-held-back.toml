@@ -1,0 +1,29 @@
+schema = "dissect-record/1"
+plan_ref = "fk.script@2"
+by = "A. Analyst"
+references = []
+
+[sample]
+sha256 = "5e82f984b32be68ce55bc96c1e2b7a970bceac441cdcd70704d0f273db7490c5"
+size = 21
+file_kind = "fk.script"
+
+[[findings]]
+section = "identify"
+text = "A script in a text language."
+
+[[findings]]
+section = "study"
+text = "The text names one host."
+
+[[indicators]]
+type = "domain"
+value = "held[.]example[.]org"
+found_in = "plain text"
+confidence = "low"
+
+[classification]
+labels = ["cap.obfuscation"]
+techniques = ["T1059"]
+confidence = "low"
+would_change = "A second reading that finds no host would remove it."

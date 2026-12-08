@@ -1,0 +1,7 @@
+schema = "dissect-label/1"
+id = "kind.native-executable"
+version = 1
+definition = "A file kind: a program in a native binary format."
+naming_rule = "A kind label repeats a plan's file kind in lower case."
+techniques = []
+proposal = "A person proposes a new label by writing a label file with a definition and a naming rule and adding it; it counts as a draft until accepted."

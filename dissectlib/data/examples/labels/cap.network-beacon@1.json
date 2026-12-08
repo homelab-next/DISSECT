@@ -1,0 +1,21 @@
+{
+ "content_hash": "90c715c1c26e57361b34f0c1e0611da4e785bff3a8ce14aec1d3b8b386f6899f",
+ "created": "2026-01-02",
+ "defaults": [
+  "created: 2026-01-02 (default, the date of the add)"
+ ],
+ "definition": "The file is described as contacting a remote place at intervals.",
+ "gap_notes": [],
+ "id": "cap.network-beacon",
+ "naming_rule": "A capability label names what the file can do, in one lower-case word group joined by hyphens.",
+ "proposal": "A person proposes a new label by writing a label file with a definition and a naming rule and adding it; it counts as a draft until accepted.",
+ "reference_checks": [],
+ "references": [],
+ "replaces": null,
+ "review_date": null,
+ "schema": "dissect-label/1",
+ "techniques": [
+  "T1071"
+ ],
+ "version": 1
+}

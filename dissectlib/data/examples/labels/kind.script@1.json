@@ -1,0 +1,19 @@
+{
+ "content_hash": "ddbe2adece45e99ee697feb2a82eb7ed1698fbf9f294ef7bd71a64934dd5c291",
+ "created": "2026-01-02",
+ "defaults": [
+  "created: 2026-01-02 (default, the date of the add)"
+ ],
+ "definition": "A file kind: a program written as text.",
+ "gap_notes": [],
+ "id": "kind.script",
+ "naming_rule": "A kind label repeats a plan's file kind in lower case.",
+ "proposal": "A person proposes a new label by writing a label file with a definition and a naming rule and adding it; it counts as a draft until accepted.",
+ "reference_checks": [],
+ "references": [],
+ "replaces": null,
+ "review_date": null,
+ "schema": "dissect-label/1",
+ "techniques": [],
+ "version": 1
+}
