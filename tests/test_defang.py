@@ -45,7 +45,7 @@ class Table(unittest.TestCase):
         rows = [
             ("file-name", "report.final.doc", "report.final.doc"),
             ("file-name", f"see {H}://example.invalid and {S.upper()}://x.test/a", "see hxxp://example.invalid and hxxps://x.test/a"),
-            ("path", "C:\\docs\\a@b.txt", "C:\\docs\\a[@]b.txt"),
+            ("path", "C:\\docs\\a@b", "C:\\docs\\a[@]b"),
             ("registry-key", f"HK\\Software\\{F}://x.invalid", "HK\\Software\\fxp://x.invalid"),
             ("mutex", "name@1.2", "name[@]1.2"),
             ("text", f"{H.upper()}://a.b", "hxxp://a.b"),

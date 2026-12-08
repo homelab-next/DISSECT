@@ -1,6 +1,6 @@
 {
  "schema": "dissect-record/1",
- "by": "x@A@y.example",
+ "by": "x@A@y.invalid",
  "findings": [
   {
    "section": "study",
@@ -31,7 +31,7 @@
   },
   {
    "type": "text",
-   "value": "@H@s://b.example and c@A@d.example"
+   "value": "@H@s://b.example and c@A@d.invalid"
   }
  ]
 }
