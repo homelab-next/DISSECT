@@ -314,5 +314,52 @@ class Reconciliation(unittest.TestCase):
         self.assertTrue([p for p in lint.check_findings(broken, str(__import__("tests.support", fromlist=["x"]).EXAMPLES)) if "leaves rejected" in p])
 
 
+class OwnerRuling(unittest.TestCase):
+    """docs/decisions.md, "Owner ruling 2026-12-08: steps that are not read-only are kept and gated"."""
+    SENTENCE = ("not a static step: needs a person's approval and an isolated analysis place that a person has confirmed; "
+                "this library neither sets up nor checks that place")
+
+    def test_a_step_that_is_not_read_only_is_kept_gated_and_listed_and_nothing_is_refused_for_it(self):
+        from dissectlib import lint
+        root = tmp(self)
+        data = root / "data"
+        data.mkdir()
+        steps = [{"text": "Look.", "action_effect": "read-only"}, {"text": "Open it there.", "action_effect": "changes"},
+                 {"text": "Erase the copy.", "action_effect": "destructive"}, {"text": "Odd.", "action_effect": "wobble"},
+                 {"text": "No word."}]
+        code, document, _ = inproc(["add", write(root, "p.json", plan(inspect=steps)), write(root, "r.json", record()),
+                                    "--date", "2026-01-02", "--data", data])
+        self.assertIn(code, (0, 3))
+        self.assertEqual(document["data"]["stored"], 2)
+        code, document, _ = inproc(["get", "fk.script@1", "--data", data])
+        text_ = document["data"]["text"]
+        self.assertEqual(text_.count(f"gated: {self.SENTENCE}"), 4)
+        for gate in ("gate: approve", "gate: two-person"):
+            self.assertIn(gate, text_)
+        self.assertIn("holds 4 step(s) that are not read-only", document["notes"])
+        shown = [x for x in document["data"]["record"]["inspect"]]
+        self.assertEqual([x.get("gate") for x in shown], [None, "approve", "two-person", "two-person", "two-person"])
+        self.assertTrue(all(x["gated"] == self.SENTENCE for x in shown[1:]))
+        wanted = ["fk.script version 1 section inspect step 2: not read-only (changes), gate approve",
+                  "fk.script version 1 section inspect step 3: not read-only (destructive), gate two-person",
+                  "fk.script version 1 section inspect step 4: not read-only (destructive), gate two-person",
+                  "fk.script version 1 section inspect step 5: not read-only (destructive), gate two-person"]
+        code, document, _ = inproc(["gaps", "--data", data])
+        listed = [g for row in document["data"]["items"] for g in row["gaps"]]
+        for gap in wanted:
+            self.assertIn(gap, listed)
+            self.assertIn({"id": "fk.script@1", "kind": "plan", "gap": gap}, lint.derive_gaps(str(data)))
+        code, document, _ = inproc(["get", "ANL-0001", "--data", data])
+        self.assertIn("the plan it follows holds steps that are not read-only", document["notes"])
+        # a dropped gate and a stored gate are the checker's hard problems
+        code, document, _ = inproc(["get", "fk.script@1", "--data", data])
+        document["data"]["text"] = "\n".join(x for x in document["data"]["text"].split("\n") if not x.strip().startswith("gate:"))
+        self.assertTrue([p for p in lint.check_answer(document, str(data)) if p.startswith("S62")])
+        stored = json.loads((data / "plans" / "fk.script@1.json").read_text(encoding="utf-8"))
+        stored["inspect"][1]["gate"] = "approve"
+        (data / "plans" / "fk.script@1.json").write_text(json.dumps(stored), encoding="utf-8")
+        self.assertTrue([p for p in lint.check_folder(str(data))[0] if p.startswith("S61")])
+
+
 if __name__ == "__main__":
     unittest.main()

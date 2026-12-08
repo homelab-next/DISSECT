@@ -1,0 +1,48 @@
+schema = "dissect-plan/1"
+id = "fk.sealed-package"
+version = 1
+title = "Sealed package"
+summary = "An invented kind: a sealed bundle that is first read as structure, then, only in an isolated place a person has confirmed, opened."
+references = ["T1204"]
+
+[[identify]]
+text = "Note the file type from its header."
+action_effect = "read-only"
+record = "the file type as the header names it"
+
+[[identify]]
+text = "Record the size in bytes and the SHA-256 of the file."
+action_effect = "read-only"
+record = "size and SHA-256"
+
+[[deconstruct]]
+text = "List the parts the bundle's index states, by name, size and hash."
+action_effect = "read-only"
+stop_condition = "Stop after two nested levels and 100 parts."
+record = "the part list"
+
+[[inspect]]
+text = "Note any part whose name is longer than the others."
+action_effect = "read-only"
+record = "such names"
+
+[[study]]
+text = "Open the bundle in the isolated place and note which files it adds or alters there."
+action_effect = "changes"
+record = "the files it added or altered"
+
+[[extract]]
+text = "List each part that is itself a bundle."
+action_effect = "read-only"
+stop_condition = "Stop after ten parts."
+record = "the nested bundles"
+
+[[classify]]
+text = "Choose the labels of the taxonomy that fit what was seen."
+action_effect = "read-only"
+record = "the labels chosen"
+
+[[handling]]
+text = "Erase the opened copy and everything it made in the isolated place."
+action_effect = "destructive"
+record = "that the place was cleared"

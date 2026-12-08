@@ -4,7 +4,7 @@ name and none takes a path. Only the commands that are built are listed: the con
 
 from . import __version__, contract
 from .answer import SECTION_NAMES
-from .model import (CONFIDENCE, CONTRACT, DECISION, DECISION_WORDS, EXPORT_FOR, FINDINGS, FLAGS, INDICATOR_TYPES, LABEL,
+from .model import (ACTION_EFFECTS, GATES, GATE_SENTENCE, CONFIDENCE, CONTRACT, DECISION, DECISION_WORDS, EXPORT_FOR, FINDINGS, FLAGS, INDICATOR_TYPES, LABEL,
                     LABEL_PREFIXES, LIBRARIES, LIST_CAP, PLAN, RECORD, ROWS_CAP, SECTIONS, STANDINGS, STATES, TEXT_CAP, TOKEN)
 
 STATUS = (
@@ -76,7 +76,9 @@ def build():
             "export_labels": ["stated", "suggested", "draft"],
             # `changes` writes a record under --data; nothing changes a system
             "action_effect": ["read-only", "changes"],
-            "step_action_effect": ["read-only"],
+            "step_action_effect": list(ACTION_EFFECTS),
+            "step_gates": dict(GATES),
+            "step_gate_sentence": GATE_SENTENCE,
             "libraries": list(LIBRARIES),
         },
         "common_arguments": ["json", "data", "context"],

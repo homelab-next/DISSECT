@@ -4,3 +4,4 @@ title = "Script"
 summary = "Invented."
 [[identify]]
 text = "Note the file type from its header."
+action_effect = "read-only"

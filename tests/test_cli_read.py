@@ -71,8 +71,8 @@ class Reading(unittest.TestCase):
         code, out, _ = run(["catalogue", "--json"])
         found = json.loads(out)
         self.assertEqual(code, 0)
-        self.assertEqual(len(found["items"]), 26)
-        self.assertEqual(len({i["sha256"] for i in found["items"]}), 26)
+        self.assertEqual(len(found["items"]), 27)
+        self.assertEqual(len({i["sha256"] for i in found["items"]}), 27)
 
     def test_a_template_is_a_form_the_library_accepts(self):
         root = tmp(self)

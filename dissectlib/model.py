@@ -23,7 +23,38 @@ TRUST_WORDS = ("skeleton", "drafted", "reviewed", "tested")
 FLAGS = ("review-due",)
 EXPORT_FOR = ("detect", "hunt", "clear", "publish")
 EXPORT_LABELS = ("stated", "suggested", "draft")
-ACTION_EFFECTS = ("read-only",)
+ACTION_EFFECTS = ("read-only", "changes", "destructive")
+# the gate of a step that is not read-only (owner ruling 2026-12-08): derived on every read, never stored
+GATES = {"changes": "approve", "destructive": "two-person"}
+GATE_SENTENCE = ("not a static step: needs a person's approval and an isolated analysis place that a person has confirmed; "
+                 "this library neither sets up nor checks that place")
+
+
+def read_effect(word):
+    """How a step's action_effect is read: a known word as it is; a missing, unknown or odd one as `destructive` (cautious)."""
+    return word if isinstance(word, str) and word in ACTION_EFFECTS else "destructive"
+
+
+def gate_of(word):
+    """The gate word of a step with this stored action_effect, or None when it is read-only."""
+    read = read_effect(word)
+    return None if read == "read-only" else GATES[read]
+
+
+def gated_count(plan_fields):
+    """How many stored steps of a plan are not read-only."""
+    total = 0
+    for name in SECTIONS:
+        steps = plan_fields.get(name)
+        total += sum(1 for s in (steps if isinstance(steps, list) else []) if isinstance(s, dict) and gate_of(s.get("action_effect")))
+    return total
+
+
+def gated_note(count):
+    return f"holds {count} step(s) that are not read-only"
+
+
+FOLLOWS_GATED_NOTE = "the plan it follows holds steps that are not read-only"
 
 NOTES = {
     "stated": "stated: this decision is a claim written in a file, not an authenticated record",

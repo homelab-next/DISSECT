@@ -12,7 +12,7 @@ import re
 import tomllib
 
 from . import canon, contract, defang, safefile, snapshot, state, store as stores, text, write
-from .model import (CONFIDENCE, DECISION, EMBEDDED_CAP, FINDINGS_CAP, GAP_NOTES_CAP, INDICATOR_TYPES, INDICATORS_CAP,
+from .model import (ACTION_EFFECTS, CONFIDENCE, DECISION, EMBEDDED_CAP, FINDINGS_CAP, GAP_NOTES_CAP, INDICATOR_TYPES, INDICATORS_CAP,
                     INTAKE_BYTES, INTAKE_FILES_CAP, KEYS, LABEL, LABEL_ID, LABEL_PREFIXES, NOTES, PLAN, PLAN_ID, RECORD,
                     RECORD_ID, REFS_CAP, SCHEMA_OF, SECTIONS, SIZE_MAX, STEPS_CAP, TAGS_CAP, TAKES_APART, TECHNIQUE, TEXT_CAP,
                     VERSION_MAX)
@@ -247,10 +247,13 @@ def step(ctx, raw, section, number):
     for key in ("stop_condition", "record"):
         value = raw.get(key)
         out[key] = ctx.line(value, label) or None if isinstance(value, str) else None
-    effect = raw.get("action_effect", "read-only")
-    if effect != "read-only":
-        ctx.gap(f"step {number} in section {section} has an action_effect that is not read-only: read as not allowed")
-        effect = ctx.line(effect, label, 40) if isinstance(effect, str) else "not-allowed"
+    effect = raw.get("action_effect")
+    if effect is None:
+        ctx.gap(f"step {number} in section {section} has no action_effect: read as destructive")
+        effect = "destructive"
+    elif not isinstance(effect, str) or effect not in ACTION_EFFECTS:
+        ctx.gap(f"step {number} in section {section} has an action_effect that is not a known word: read as destructive")
+        effect = ctx.line(effect, label, 40) if isinstance(effect, str) and effect.strip() else "destructive"
     out["action_effect"] = effect
     apart = raw.get("takes_apart")
     out["takes_apart"] = apart if isinstance(apart, bool) else section in TAKES_APART

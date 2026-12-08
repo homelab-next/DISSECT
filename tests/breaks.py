@@ -31,6 +31,10 @@ SAMPLE_KEYS = ("path", "bytes", "content", "base64")
 def graft(folder):
     """Add the records every break works on. `folder` is a Path of a data folder; returns the stems it wrote."""
     plan = L.plan("graft", "Graft", "A plan for the graft.", L.full_sections("graft file"))
+    gated = L.full_sections("gated file")
+    gated["inspect"][0]["action_effect"] = "changes"
+    gated["handling"][0]["action_effect"] = "destructive"
+    gated_plan = L.plan("gated", "Gated", "A plan whose steps are not all read-only.", gated)
     lab = L.label("cap.graft", "A capability for the graft.", "cap. then a noun", ["T1059"], "A person proposes it.")
     good = L.ind("domain", "host[.]example[.]com", "the strings")
     cls = {"labels": ["cap.graft"], "techniques": ["T1059"], "confidence": "medium", "would_change": "A clean second look."}
@@ -44,7 +48,7 @@ def graft(folder):
         "DEC-9001": L.decision(9001, "ANL-9001", L.whole_hash(r1, "record"), "accept"),
         "DEC-9004": L.decision(9004, "ANL-9004", L.whole_hash(r4, "record"), "reject", reason="Not enough evidence."),
     }
-    L.write(str(folder), {"plans": {"fk.graft@1": plan}, "labels": {"cap.graft@1": lab},
+    L.write(str(folder), {"plans": {"fk.graft@1": plan, "fk.gated@1": gated_plan}, "labels": {"cap.graft@1": lab},
                           "records": {r["id"]: r for r in (r1, r2, r3, r4, r5, r6)}, "decisions": decisions})
 
 
@@ -84,8 +88,8 @@ FOLDER_BREAKS += [
     *[(f"a `{key}` key under sample", _sample_key(key), "problem", "S40") for key in SAMPLE_KEYS],
     ("a sample hash of the wrong shape", lambda f: edit(f, "records", "ANL-9002", lambda r: r["sample"].__setitem__("sha256", "abc")),
      "problem", "SCHEMA"),
-    ("a step whose action_effect is not read-only", lambda f: edit(f, "plans", "fk.graft@1", lambda r: r["inspect"][0].__setitem__(
-        "action_effect", "changes")), "problem", "S41"),
+    *[(f"a stored `{key}` on a step", lambda f, k=key: edit(f, "plans", "fk.graft@1", lambda r: r["inspect"][0].__setitem__(k, "approve")),
+       "problem", "S61") for key in ("gate", "gated")],
     ("a hash that does not recompute", lambda f: edit(f, "records", "ANL-9002", lambda r: r.__setitem__("by", "Other"), reseal=False),
      "problem", "S07"),
     ("a stored computed field `state`", lambda f: edit(f, "records", "ANL-9002", lambda r: r.__setitem__("state", "accepted-stated")),
@@ -148,6 +152,65 @@ ANSWER_BREAKS = [
      if a["data"]["items"][0]["state"] != "accepted-stated" else a["data"]["items"][0].__setitem__("state", "draft"), "S09"),
     ("a trust word beyond drafted", lambda a: a["data"]["items"][0].__setitem__("trust_status", "reviewed"), "S13"),
     ("a clock time in a text", lambda a: a["notes"].append("written at 2026-12-08T10:11:12Z"), "S33"),
+]
+
+
+def _lines_without(answer, prefix):
+    answer["data"]["text"] = "\n".join(x for x in answer["data"]["text"].split("\n") if not x.strip().startswith(prefix))
+
+
+def _steps_of(answer):
+    return [step for name in ("identify", "deconstruct", "inspect", "study", "extract", "classify", "handling")
+            for step in answer["data"]["record"].get(name, [])]
+
+
+def _drop_gate(answer):
+    _lines_without(answer, "gate:")
+    for step in _steps_of(answer):
+        step.pop("gate", None)
+
+
+def _drop_sentence(answer):
+    _lines_without(answer, "gated:")
+    for step in _steps_of(answer):
+        step.pop("gated", None)
+
+
+def _destructive_with_approve(answer):
+    answer["data"]["text"] = answer["data"]["text"].replace("gate: two-person", "gate: approve")
+    for step in _steps_of(answer):
+        if step.get("gate") == "two-person":
+            step["gate"] = "approve"
+
+
+SENTENCE = ("not a static step: needs a person's approval and an isolated analysis place that a person has confirmed; "
+            "this library neither sets up nor checks that place")
+GATES = {"changes": "approve", "destructive": "two-person"}
+
+
+def gated_answer(folder):
+    """A printed `get` of the grafted plan fk.gated, made by hand from the stored file (the graft is read by the checker alone):
+    each step that is not read-only has its gate word and the fixed sentence beside it, in the text and in the record."""
+    stored = read(folder, "plans", "fk.gated@1")
+    lines, record = [], {}
+    for name in ("identify", "deconstruct", "inspect", "study", "extract", "classify", "handling"):
+        record[name] = []
+        for number, step in enumerate(stored[name], 1):
+            shown = {"text": step["text"], "action_effect": step["action_effect"]}
+            lines += [f"{number}. {step['text']}", f"   action_effect: {step['action_effect']}"]
+            if step["action_effect"] in GATES:
+                shown.update(gate=GATES[step["action_effect"]], gated=SENTENCE)
+                lines += [f"   gate: {GATES[step['action_effect']]}", f"   gated: {SENTENCE}"]
+            record[name].append(shown)
+    return {"schema": "library-answer/1", "library": "dissect", "version": "0.1.0", "command": "get", "ok": True, "private": False,
+            "notes": [], "cut": False, "data": {"id": "fk.gated@1", "kind": "plan", "text": "\n".join(lines), "record": record}}
+
+
+# a `get` of the grafted plan that holds a step that changes and a step that destroys: each break is one change to the printed answer
+GATE_BREAKS = [
+    ("the gate word removed from an output", _drop_gate, "S62"),
+    ("the fixed sentence removed from an output", _drop_sentence, "S62"),
+    ("a destructive step shown with approve", _destructive_with_approve, "S62"),
 ]
 
 

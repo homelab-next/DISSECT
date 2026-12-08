@@ -4,7 +4,7 @@ showing. An indicator's value is defanged by the type's rule once more here, so 
 """
 
 from . import defang, text
-from .model import LIST_CAP, SECTIONS, TEXT_CAP
+from .model import GATE_SENTENCE, LIST_CAP, SECTIONS, TEXT_CAP, gate_of
 
 SECTION_NAMES = {
     "plan": ("summary", *SECTIONS, "references", "gaps"),
@@ -103,8 +103,14 @@ def _step_lines(shown, ident, name, steps):
             out.append("   stop: " + shown.line(step["stop_condition"], label))
         if step.get("record"):
             out.append("   record: " + shown.line(step["record"], label))
-        effect = step.get("action_effect", "read-only")
-        out.append("   action_effect: " + ("read-only" if effect == "read-only" else "not allowed (read as not allowed here)"))
+        effect = step.get("action_effect")
+        gate = gate_of(effect)
+        if gate is None:
+            out.append("   action_effect: read-only")
+        else:
+            out.append("   action_effect: " + shown.line(effect if isinstance(effect, str) else "destructive", label, 40))
+            out.append(f"   gate: {gate}")
+            out.append(f"   gated: {GATE_SENTENCE}")
     return out
 
 
@@ -224,4 +230,14 @@ def safe_fields(entry, shown):
                                       "found_in": shown.line(ind.get("found_in") or "", label),
                                       "confidence": shown.line(ind.get("confidence") or "low", label, 20)})
     out["id"] = entry.id
+    if entry.kind == "plan":
+        for name in SECTIONS:
+            if isinstance(out.get(name), list):
+                out[name] = [_gated_step(raw, step) for raw, step in zip(fields.get(name) or [], out[name])]
     return out
+
+
+def _gated_step(raw, shown_step):
+    """A shown step; one that is not read-only carries its derived gate and the fixed sentence (never stored)."""
+    gate = gate_of(raw.get("action_effect")) if isinstance(raw, dict) and isinstance(shown_step, dict) else None
+    return shown_step if gate is None else {**shown_step, "gate": gate, "gated": GATE_SENTENCE}

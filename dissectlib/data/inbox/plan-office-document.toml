@@ -7,41 +7,51 @@ references = ["kind.office-document", "T1566"]
 
 [[identify]]
 text = "Note the file type from its header."
+action_effect = "read-only"
 record = "the file type as the header names it"
 
 [[identify]]
 text = "Record the size in bytes and the SHA-256 of the file."
+action_effect = "read-only"
 record = "size and SHA-256"
 
 [[deconstruct]]
 text = "List the parts held inside the package by name, size and hash."
+action_effect = "read-only"
 stop_condition = "Stop after 50 parts or two nested levels."
 record = "the part list"
 
 [[inspect]]
 text = "Note whether any part is a macro part or a linked part, by name."
+action_effect = "read-only"
 record = "the names of such parts"
 
 [[study]]
 text = "Read the text of the visible body and note anything that asks the reader to enable content."
+action_effect = "read-only"
 record = "the request, if any"
 
 [[extract]]
 text = "Copy each linked address into the record."
+action_effect = "read-only"
 stop_condition = "Stop after twenty links."
 record = "the links"
 
 [[classify]]
 text = "Choose the labels of the taxonomy that fit what was seen."
+action_effect = "read-only"
 record = "the labels chosen"
 
 [[classify]]
 text = "State what further evidence would change the judgement."
+action_effect = "read-only"
 record = "what would change the judgement"
 
 [[handling]]
 text = "Keep the file in the isolated place and out of shared storage."
+action_effect = "read-only"
 
 [[handling]]
 text = "Note who handled it and on what date."
+action_effect = "read-only"
 record = "who and when"

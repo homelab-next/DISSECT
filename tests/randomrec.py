@@ -97,7 +97,7 @@ def steps(rng, section):
     out = []
     for _ in range(rng.choice([0, 1, 2, 4, 105 if rng.random() < 0.03 else 3])):
         step = {"text": text(rng), "stop_condition": rng.choice([None, "Stop after three layers.", text(rng), ""]),
-                "record": rng.choice([None, text(rng)]), "action_effect": rng.choice(["read-only", "read-only", "changes", "RUN", None, 5, text(rng)]),
+                "record": rng.choice([None, text(rng)]), "action_effect": rng.choice(["read-only", "read-only", "changes", "destructive", "RUN", None, 5, text(rng)]),
                 "takes_apart": rng.choice([None, True, False, "yes"])}
         for key in rng.sample(list(step), rng.randint(0, 3)):
             del step[key]

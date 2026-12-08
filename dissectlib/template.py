@@ -4,7 +4,8 @@ folder. Every word in them is generic; a sample appears only as its SHA-256, its
 KINDS = ("plan", "label", "record")
 
 PLAN = '''# An analysis plan for ONE file kind (design 1.1). Steps are in plain words: no tool names and no command lines.
-# Every step is read-only; any other action_effect is read as not allowed here and reported.
+# Every step says its action_effect: read-only, changes or destructive. A step that is not read-only is kept and shown with a gate
+# (approve or two-person); a step with no action_effect is read as destructive and reported. This library runs nothing.
 schema = "dissect-plan/1"
 id = "fk.example-kind"            # fk.<slug>
 version = 1                       # a change is a new version
@@ -18,10 +19,12 @@ references = []                   # taxonomy labels, technique tags, or <token>:
 # A step that takes something apart (deconstruct and extract by default) needs a stop_condition in words.
 [[identify]]
 text = "Note the file type from its header."
+action_effect = "read-only"
 record = "the file type as named"
 
 [[deconstruct]]
 text = "List embedded items by hash."
+action_effect = "read-only"
 stop_condition = "Stop after three layers."
 record = "each embedded item as a hash and a size"
 '''

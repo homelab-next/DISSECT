@@ -84,6 +84,10 @@ PLACEHOLDER = re.compile(r"\[withheld: ([^\]]*)\]")
 SCHEME = re.compile(r"(?:https?|ftp)://", re.IGNORECASE)
 SELF_PLAN_REF = re.compile(r"(fk\.[a-z][a-z0-9-]{1,30})@([1-9]\d*)\Z")
 COMMAND_SHAPE = re.compile(r"(?:^|\s)--[a-z][\w-]+|`|\$\(|\bsudo\b|\|\s*\w+|^\s*[$>#]\s|\b\w+\.exe\b", re.IGNORECASE)
+EFFECTS = ("read-only", "changes", "destructive")
+GATES = {"changes": "approve", "destructive": "two-person"}     # owner ruling 2026-12-08: derived on a read, never stored
+GATE_SENTENCE = ("not a static step: needs a person's approval and an isolated analysis place that a person has confirmed; "
+                 "this library neither sets up nor checks that place")
 APART_SECTIONS = ("deconstruct", "extract")      # design 5.4: a step takes something apart unless it says `takes_apart: false`
 
 # a sample is hash, size and kind only; a key that names content or a place is a hard problem anywhere
@@ -101,6 +105,7 @@ GAP_ROWS = (
     r"record follows superseded plan version", r"record names no author",
     r"indicator confidence not stated, read as low", r"classification has no would_change",
     r"plan section \S+ has no step", r"step in section \S+ has no stop condition",
+    r"\S+ version [1-9]\d* section \S+ step \d+: not read-only \((?:changes|destructive)\), gate (?:approve|two-person)",
     r"label \S+ used but not stored", r"technique \S+ has unknown shape",
     r"required field missing: \S+", r"indicator \d+ was defanged at intake",
     r".{1,300} names missing (?:plan|label|record|decision) \S+",
@@ -120,7 +125,8 @@ GAP_ROWS = (
     r"review_date is not a calendar date YYYY-MM-DD, read as not stated",
     r"replaces is not an ID of this kind, read as not stated",
     r"step \d+ in section \S+ is not a table or a text, read as empty",
-    r"step \d+ in section \S+ has an action_effect that is not read-only: read as not allowed",
+    r"step \d+ in section \S+ has no action_effect: read as destructive",
+    r"step \d+ in section \S+ has an action_effect that is not a known word: read as destructive",
     r"plan section \S+ is not a list of steps, read as empty",
     r"sample is not a table, read as not stated",
     r"sample (?:sha256 is not a SHA-256|size is not a whole number|file_kind is not a plan ID), read as not stated",
@@ -555,6 +561,11 @@ def _blank(x):
     return not (_isstr(x) and x.strip())
 
 
+def _read_effect(word):
+    """A step's action_effect as read: a known word as it is, a missing, unknown or odd one as destructive."""
+    return word if _isstr(word) and word in EFFECTS else "destructive"
+
+
 def _takes_apart(section, step):
     if not isinstance(step, dict):
         return False
@@ -579,6 +590,10 @@ def _gaps_of(m, key):
             for step in steps:
                 if _takes_apart(section, step) and _blank(step.get("stop_condition")):
                     out.add(f"step in section {section} has no stop condition")
+            for number, step in enumerate([x for x in steps if isinstance(x, dict)], 1):
+                word = _read_effect(step.get("action_effect"))
+                if word != "read-only":
+                    out.add(f"{_holder(key)} section {section} step {number}: not read-only ({word}), gate {GATES[word]}")
         for ref in rec.get("references") if isinstance(rec.get("references"), list) else []:
             if _isstr(ref):
                 out.update(_missing_ref(m, "references", ref, _holder(key)))
@@ -843,12 +858,14 @@ def _steps(rep, file, rec):
                     rep.hard("SCHEMA", where, f"`{field}` is not text or null")
             if "takes_apart" in step and not isinstance(step["takes_apart"], bool):
                 rep.hard("SCHEMA", where, "`takes_apart` is not true or false")
-            eff = step.get("action_effect", "read-only")
-            if eff != "read-only":
-                rep.hard("S41", where, "action_effect is not read-only: these slices allow nothing else")
+            if "action_effect" in step and not _isstr(step["action_effect"]):
+                rep.hard("SCHEMA", where, "`action_effect` is not text")
+            for key in ("gate", "gated"):
+                if key in step:
+                    rep.hard("S61", where, f"a stored `{key}`: the gate of a step is computed on a read, never stored")
             for key in step:
-                if key not in ("text", "stop_condition", "record", "action_effect", "takes_apart") and not _sample_key(key) \
-                        and key not in COMPUTED_KEYS:
+                if key not in ("text", "stop_condition", "record", "action_effect", "takes_apart", "gate", "gated") \
+                        and not _sample_key(key) and key not in COMPUTED_KEYS:
                     rep.soft(where, f"unknown key `{fold_line(str(key))[:30]}`")
             for field in ("text", "stop_condition", "record"):
                 v = step.get(field)
@@ -1317,6 +1334,33 @@ def _parse_document(document):
     return document, None
 
 
+def _dropped_gates(document):
+    """S62: a step that is not read-only is shown with its gate word and the fixed sentence beside it, in a table or in a text."""
+    found = set()
+    for d in _dicts(document):
+        word = d.get("action_effect")
+        if _isstr(d.get("text")) and "action_effect" in d and word != "read-only":
+            want = GATES.get(word, "two-person") if _isstr(word) else "two-person"
+            if d.get("gate") != want:
+                found.add(f"S62 a step that is not read-only ({fold_line(str(word), 20)}) is shown without its gate word {want}")
+            if d.get("gated") != GATE_SENTENCE:
+                found.add("S62 a step that is not read-only is shown without the fixed sentence of its gate")
+    for t in _strings(document):
+        lines = t.split("\n")
+        for n, line in enumerate(lines):
+            m = re.match(r"\s*action_effect: (\S.*)\Z", line)
+            if not m or m.group(1).strip() == "read-only":
+                continue
+            word = m.group(1).strip()
+            want = GATES.get(word, "two-person")
+            beside = [x.strip() for x in lines[n + 1:n + 3]]
+            if f"gate: {want}" not in beside:
+                found.add(f"S62 a step that is not read-only is shown without its gate word {want}")
+            if f"gated: {GATE_SENTENCE}" not in beside:
+                found.add("S62 a step that is not read-only is shown without the fixed sentence of its gate")
+    return sorted(found)
+
+
 def check_answer(document, path, catalogues=(), as_of=None):
     """Problems in one `library-answer/1` document (a parsed object or its JSON text) against the folder it was made from.
     A folder that cannot be read raises FolderUnreadable."""
@@ -1404,6 +1448,7 @@ def check_answer(document, path, catalogues=(), as_of=None):
         if len(n) > TEXT_CAP:
             add("S16 a note is longer than 1000 characters")
     _live_everywhere(document, problems)
+    problems += _dropped_gates(document)
     return sorted(set(problems))
 
 
@@ -1545,6 +1590,7 @@ def check_findings(document, path, as_of=None, target=None):
             if re.search(rf"(?<![\w-]){re.escape(n)}(?![\w-])", t, re.IGNORECASE):
                 add("S33 a text names the user or the host")
     _live_everywhere(document, problems)
+    problems += _dropped_gates(document)
     return sorted(set(problems))
 
 

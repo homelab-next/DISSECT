@@ -1,0 +1,16 @@
+schema = "dissect-plan/1"
+id = "fk.sealed-box"
+title = "A sealed box"
+summary = "Invented."
+
+[[identify]]
+text = "Note the file type from its header."
+action_effect = "read-only"
+
+[[study]]
+text = "Open it in the isolated place and note what it adds there."
+action_effect = "changes"
+
+[[handling]]
+text = "Erase the opened copy in the isolated place."
+action_effect = "destructive"

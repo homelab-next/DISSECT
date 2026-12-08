@@ -30,9 +30,9 @@ class Caps(unittest.TestCase):
         self.assertEqual(code, 3)
 
     def test_steps_100_and_101(self):
-        code, found, _ = self.add(plan(inspect=[{"text": f"s{i}"} for i in range(100)]))
+        code, found, _ = self.add(plan(inspect=[{"text": f"s{i}", "action_effect": "read-only"} for i in range(100)]))
         self.assertEqual((code, found["cut"], len(self.stored("plans/fk.script@1.json")["inspect"])), (0, False, 100))
-        code, found, _ = self.add(plan(version=2, inspect=[{"text": f"s{i}"} for i in range(101)]), "b.json")
+        code, found, _ = self.add(plan(version=2, inspect=[{"text": f"s{i}", "action_effect": "read-only"} for i in range(101)]), "b.json")
         self.assertEqual((code, found["cut"], len(self.stored("plans/fk.script@2.json")["inspect"])), (3, True, 100))
         self.assertIn("cut: file 1 (b.json): 1 steps not stored", found["notes"])
 

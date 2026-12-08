@@ -6,33 +6,41 @@ references = ["T1027"]
 
 [[identify]]
 text = "Note the file type from its header."
+action_effect = "read-only"
 record = "the file type as the header names it"
 
 [[identify]]
 text = "Record the size in bytes and the SHA-256 of the file."
+action_effect = "read-only"
 record = "size and SHA-256"
 
 [[deconstruct]]
 text = "List the members the archive's index states, by name, size and hash."
+action_effect = "read-only"
 stop_condition = "Stop after two nested levels and 200 members."
 record = "the member list"
 
 [[inspect]]
 text = "Note any member whose name is longer than the others or ends in two extensions."
+action_effect = "read-only"
 record = "such names"
 
 [[study]]
 text = "Compare the sizes the index states with the total size."
+action_effect = "read-only"
 record = "any difference"
 
 [[extract]]
 text = "List each member that is itself an archive."
+action_effect = "read-only"
 record = "the nested archives"
 
 [[classify]]
 text = "Choose the labels of the taxonomy that fit what was seen."
+action_effect = "read-only"
 record = "the labels chosen"
 
 [[classify]]
 text = "State what further evidence would change the judgement."
+action_effect = "read-only"
 record = "what would change the judgement"

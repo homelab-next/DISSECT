@@ -111,6 +111,27 @@ class Run:
             out.append(write(work, "zz-broken.json", self.rng.choice(["{nope", "[]", '{"schema": "x/1"}', b"\xff\xfe", "", "NaN", '{"a": 1e999}'])))
         return out
 
+    def gated_plan(self, data, work):
+        """Steps with every effect word and odd values: nothing is refused for it, and every shown step that is not read-only carries
+        its gate word and the fixed sentence (stored: whatever was read as read-only is the only step without a gate)."""
+        words = ["read-only", "changes", "destructive", "wobble", "", 5, None, "CHANGES", "[withheld: x]", "x" * 80, ["a"], True]
+        steps = []
+        for number in range(self.rng.randint(1, 9)):
+            step = {"text": f"Step {number}.", "stop_condition": "Stop soon.", "action_effect": self.rng.choice(words)}
+            if step["action_effect"] is None:
+                del step["action_effect"]
+            steps.append(step)
+        plan = {"schema": "dissect-plan/1", "id": f"fk.gate-{self.seed % 1000}", "title": "Gated", "summary": "Invented.", "inspect": steps}
+        code, document = self.go(["add", write(work, "gate.json", plan), "--date", "2026-01-09", "--data", data], ok=(0, 3))
+        assert document["data"]["stored"] == 1, f"seed {self.seed}: a plan was refused for an effect word"
+        stored = json.loads((data / "plans" / f"fk.gate-{self.seed % 1000}@1.json").read_text(encoding="utf-8"))
+        wanted = sum(1 for step in stored["inspect"] if step["action_effect"] != "read-only")
+        code, document = self.go(["get", f"fk.gate-{self.seed % 1000}@1", "--data", data], ok=(0, 3))
+        shown = document["data"]["text"]
+        assert shown.count("   gate: ") == wanted and shown.count("   gated: not a static step") == wanted, f"seed {self.seed}: a gate is missing"
+        assert sum(1 for step in document["data"]["record"]["inspect"] if step.get("gate") in ("approve", "two-person")) == wanted
+        assert (f"holds {wanted} step(s) that are not read-only" in document["notes"]) == bool(wanted)
+
     def drive(self, root):
         data, work = root / "data", root / "in"
         data.mkdir()
@@ -142,6 +163,7 @@ class Run:
                     stored = json.loads(path.read_text(encoding="utf-8"))
                     stored["by"] = "Edited"
                     path.write_text(json.dumps(stored), encoding="utf-8")
+        self.gated_plan(data, work)
         for argv in [["list", "--data", data], ["gaps", "--data", data, "--as-of", "2026-06-01"], ["catalogue", "--data", data],
                      *[["export", "--for", t, "--data", data] for t in ("detect", "hunt", "clear", "publish")]]:
             self.go(argv, ok=(0, 3))

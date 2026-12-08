@@ -7,7 +7,7 @@ import re
 
 from . import __version__, answer as view, contract, snapshot, state, text
 from .library import Library, Refusal
-from .model import (EXPORT_FOR, FINDINGS, LABEL_ID, PLAN_ID, NO_DATES, NOTES, ROWS_CAP, STATES, TOKEN, TRUST_WORDS)
+from .model import (SECTIONS, gate_of, read_effect, EXPORT_FOR, FINDINGS, LABEL_ID, PLAN_ID, NO_DATES, NOTES, ROWS_CAP, STATES, TOKEN, TRUST_WORDS)
 
 __all__ = ["Library", "Refusal", "run", "find", "gap_lines", "check_date"]
 
@@ -103,6 +103,12 @@ def gap_lines(store, derived, entry, as_of=None):
             if not (isinstance(label, str) and re.fullmatch(LABEL_ID, label) and store.versions("label", label)):
                 out.append(f"label {text.safe_name(label)} used but not stored")
     if entry.kind == "plan":
+        for name in SECTIONS:
+            steps = f.get(name)
+            for number, step in enumerate([x for x in steps if isinstance(x, dict)] if isinstance(steps, list) else [], 1):
+                word, gate = read_effect(step.get("action_effect")), gate_of(step.get("action_effect"))
+                if gate:
+                    out.append(f"{holder(entry)} section {name} step {number}: not read-only ({word}), gate {gate}")
         for ref in f.get("references") if isinstance(f.get("references"), list) else []:
             out += _missing(store, entry, "references", ref)
     given = f.get("replaces")

@@ -39,23 +39,23 @@ class Plans(Base):
         self.assertTrue(document["data"]["written"])
 
     def test_every_plan_gap_with_its_exact_wording(self):
-        code, document, _ = self.add(plan(title=None, summary=None, handling=[], extract=[{"text": "Take it apart."}]))
+        code, document, _ = self.add(plan(title=None, summary=None, handling=[], extract=[{"text": "Take it apart.", "action_effect": "read-only"}]))
         self.assertEqual(code, 0)
         self.assertEqual(self.gaps("plans/fk.script@1.json"), [
             "title not stated", "summary not stated", "step in section extract has no stop condition", "plan section handling has no step"])
 
-    def test_a_step_that_is_not_read_only_is_read_as_not_allowed_and_the_write_is_refused_by_the_checker(self):
-        """The reading names the gap; the checker (S41: a hard problem) refuses to keep it: exit 1, the reason, nothing written."""
-        code, document, _ = self.add(plan(inspect=[{"text": "Look.", "action_effect": "changes"}]))
-        self.assertEqual((code, document["error"]["code"]), (1, "rejected"))
-        self.assertTrue(any(p.startswith("S41 ") for p in document["error"]["problems"]), document["error"]["problems"])
-        self.assertEqual(list(self.data.iterdir()), [])
-        path = write(self.root, "dry.json", plan(id="fk.dry", inspect=[{"text": "Look.", "action_effect": "changes"}]))
-        code, document, _ = inproc(["add", path, "--date", "2026-01-02"])
-        self.assertEqual(document["data"]["files"][0]["gaps"], 1)      # the gap: read as not allowed (a dry run writes nothing)
+    def test_a_step_that_is_not_read_only_is_kept_and_a_missing_or_unknown_effect_is_read_as_destructive_with_a_gap(self):
+        code, document, _ = self.add(plan(inspect=[{"text": "Look.", "action_effect": "changes"}, {"text": "No word."},
+                                                   {"text": "Odd.", "action_effect": "wobble"}]))
+        self.assertEqual(code, 0)
+        steps = self.stored("plans/fk.script@1.json")["inspect"]
+        self.assertEqual([x["action_effect"] for x in steps], ["changes", "destructive", "wobble"])
+        self.assertEqual(self.gaps("plans/fk.script@1.json"), [
+            "step 2 in section inspect has no action_effect: read as destructive",
+            "step 3 in section inspect has an action_effect that is not a known word: read as destructive"])
 
     def test_a_step_that_takes_something_apart_needs_a_stop_condition_by_its_section_or_its_own_word(self):
-        self.add(plan(inspect=[{"text": "Peel it.", "takes_apart": True}], deconstruct=[{"text": "Open.", "takes_apart": False}]))
+        self.add(plan(inspect=[{"text": "Peel it.", "takes_apart": True, "action_effect": "read-only"}], deconstruct=[{"text": "Open.", "takes_apart": False, "action_effect": "read-only"}]))
         self.assertEqual(self.gaps("plans/fk.script@1.json"), ["step in section inspect has no stop condition"])
 
     def test_the_same_version_is_never_stored_twice_and_a_change_is_a_new_version(self):

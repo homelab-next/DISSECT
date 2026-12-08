@@ -207,10 +207,10 @@ def _cases():
     add("embedded sha256 bad", ed("records", "ANL-0001", lambda r: r["embedded"][0].__setitem__("sha256", "zz")), "SCHEMA")
     add("embedded size bad", ed("records", "ANL-0001", lambda r: r["embedded"][0].__setitem__("size", -3)), "SCHEMA")
     add("embedded item not a table", ed("records", "ANL-0001", setk("embedded", ["x"])), "SCHEMA")
-    # S41: plan steps
-    for word in ("read-write", "Read-Only", "changes", "destructive", "", None):
-        add(f"S41 step action_effect {word!r}", ed("plans", "fk.archive@1", lambda r, w=word: r["inspect"][0].__setitem__("action_effect", w)), "S41")
-    add("S41 in the last section", ed("plans", "fk.archive@1", lambda r: r["handling"][0].__setitem__("action_effect", "changes")), "S41")
+    # S41 (the owner's ruling of 2026-12-08): a step that is not read-only is no problem; a stored gate is, and so is a dropped one
+    for key in ("gate", "gated"):
+        add(f"S61 a stored {key} on a step", ed("plans", "fk.archive@1", lambda r, k=key: r["inspect"][0].__setitem__(k, "approve")), "S61")
+    add("an action_effect that is not text", ed("plans", "fk.archive@1", lambda r: r["inspect"][0].__setitem__("action_effect", 5)), "SCHEMA")
     add("a section that is not a list", ed("plans", "fk.archive@1", setk("study", "x")), "SCHEMA")
     add("a step that is not a table", ed("plans", "fk.archive@1", setk("study", ["x"])), "SCHEMA")
     add("a step without text", ed("plans", "fk.archive@1", lambda r: r["study"][0].pop("text")), "SCHEMA")

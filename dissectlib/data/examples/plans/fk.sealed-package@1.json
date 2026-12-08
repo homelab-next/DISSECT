@@ -1,0 +1,89 @@
+{
+ "classify": [
+  {
+   "action_effect": "read-only",
+   "record": "the labels chosen",
+   "stop_condition": null,
+   "takes_apart": false,
+   "text": "Choose the labels of the taxonomy that fit what was seen."
+  }
+ ],
+ "content_hash": "8b06c47457d78abe51bc0502ecc1bbb3770f6cf1689f3209b3bc7414d1c7c6cb",
+ "created": "2026-01-03",
+ "deconstruct": [
+  {
+   "action_effect": "read-only",
+   "record": "the part list",
+   "stop_condition": "Stop after two nested levels and 100 parts.",
+   "takes_apart": true,
+   "text": "List the parts the bundle's index states, by name, size and hash."
+  }
+ ],
+ "defaults": [
+  "created: 2026-01-03 (default, the date of the add)"
+ ],
+ "extract": [
+  {
+   "action_effect": "read-only",
+   "record": "the nested bundles",
+   "stop_condition": "Stop after ten parts.",
+   "takes_apart": true,
+   "text": "List each part that is itself a bundle."
+  }
+ ],
+ "gap_notes": [],
+ "handling": [
+  {
+   "action_effect": "destructive",
+   "record": "that the place was cleared",
+   "stop_condition": null,
+   "takes_apart": false,
+   "text": "Erase the opened copy and everything it made in the isolated place."
+  }
+ ],
+ "id": "fk.sealed-package",
+ "identify": [
+  {
+   "action_effect": "read-only",
+   "record": "the file type as the header names it",
+   "stop_condition": null,
+   "takes_apart": false,
+   "text": "Note the file type from its header."
+  },
+  {
+   "action_effect": "read-only",
+   "record": "size and SHA-256",
+   "stop_condition": null,
+   "takes_apart": false,
+   "text": "Record the size in bytes and the SHA-256 of the file."
+  }
+ ],
+ "inspect": [
+  {
+   "action_effect": "read-only",
+   "record": "such names",
+   "stop_condition": null,
+   "takes_apart": false,
+   "text": "Note any part whose name is longer than the others."
+  }
+ ],
+ "reference_checks": [],
+ "references": [
+  "T1204"
+ ],
+ "replaces": null,
+ "review_date": null,
+ "schema": "dissect-plan/1",
+ "study": [
+  {
+   "action_effect": "changes",
+   "record": "the files it added or altered",
+   "stop_condition": null,
+   "takes_apart": false,
+   "text": "Open the bundle in the isolated place and note which files it adds or alters there."
+  }
+ ],
+ "summary": "An invented kind: a sealed bundle that is first read as structure, then, only in an isolated place a person has confirmed, opened.",
+ "title": "Sealed package",
+ "version": 1
+}

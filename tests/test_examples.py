@@ -66,10 +66,10 @@ class Examples(unittest.TestCase):
                     self.assertRegex(i["value"], DOC_V4, i)
         self.assertEqual(seen, {"domain", "url", "address", "email", "file-hash", "file-name", "path", "registry-key", "mutex", "text", "service-name"})
 
-    def test_five_plans_a_small_taxonomy_and_six_records_with_every_state(self):
+    def test_six_plans_a_small_taxonomy_and_six_records_with_every_state(self):
         names = sorted(p.name for p in (EXAMPLES / "plans").iterdir())
         kinds = {n.split("@")[0] for n in names}
-        self.assertEqual(kinds, {"fk.native-executable", "fk.script", "fk.office-document", "fk.portable-document", "fk.archive"})
+        self.assertEqual(kinds, {"fk.native-executable", "fk.script", "fk.office-document", "fk.portable-document", "fk.archive", "fk.sealed-package"})
         self.assertGreaterEqual(len(list((EXAMPLES / "labels").iterdir())), 6)
         code, out, _ = run(["list", "--json"])
         states = {(r["kind"], r["state"]) for r in json.loads(out)["data"]["items"]}

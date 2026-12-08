@@ -6,45 +6,56 @@ references = ["T1204"]
 
 [[identify]]
 text = "Note the file type from its header."
+action_effect = "read-only"
 record = "the file type as the header names it"
 
 [[identify]]
 text = "Record the size in bytes and the SHA-256 of the file."
+action_effect = "read-only"
 record = "size and SHA-256"
 
 [[deconstruct]]
 text = "List embedded files by hash."
+action_effect = "read-only"
 stop_condition = "Stop after 10 embedded files."
 record = "the hashes and sizes"
 
 [[inspect]]
 text = "Note the objects that hold scripts, forms or launch actions, by name."
+action_effect = "read-only"
 record = "the object names"
 
 [[inspect]]
 text = "Record the page count."
+action_effect = "read-only"
 record = "the page count"
 
 [[study]]
 text = "Read the visible text and note any address it shows."
+action_effect = "read-only"
 record = "each address shown"
 
 [[extract]]
 text = "Copy each address named in an action into the record."
+action_effect = "read-only"
 stop_condition = "Stop after twenty actions."
 record = "the addresses"
 
 [[classify]]
 text = "Choose the labels of the taxonomy that fit what was seen."
+action_effect = "read-only"
 record = "the labels chosen"
 
 [[classify]]
 text = "State what further evidence would change the judgement."
+action_effect = "read-only"
 record = "what would change the judgement"
 
 [[handling]]
 text = "Keep the file in the isolated place and out of shared storage."
+action_effect = "read-only"
 
 [[handling]]
 text = "Note who handled it and on what date."
+action_effect = "read-only"
 record = "who and when"

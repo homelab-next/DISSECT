@@ -1,0 +1,22 @@
+title = "Add a plan with a step that changes things and a step that destroys, see nothing refused, see the gate beside each step and in the gaps"
+as_of = "2026-12-01"
+
+[[step]]
+run = ["add", "@plan.toml", "--date", "2026-01-02"]
+exit = 0
+contains = ["fk.sealed-box@1"]
+
+[[step]]
+run = ["get", "fk.sealed-box@1"]
+exit = 0
+contains = ["gate: approve", "gate: two-person", "not a static step: needs a person's approval"]
+notes = ["holds 2 step(s) that are not read-only"]
+
+[[step]]
+run = ["gaps"]
+exit = 0
+contains = ["fk.sealed-box version 1 section study step 1: not read-only (changes), gate approve",
+            "fk.sealed-box version 1 section handling step 1: not read-only (destructive), gate two-person"]
+
+[expect.states]
+"fk.sealed-box@1" = "draft"

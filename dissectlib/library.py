@@ -3,7 +3,7 @@
 import difflib
 
 from . import answer as view, canon, context, state, store, text
-from .model import NOTE_CAP
+from .model import FOLLOWS_GATED_NOTE, NOTE_CAP, gated_count, gated_note
 
 
 class Refusal(Exception):
@@ -40,6 +40,13 @@ class Item:
                                         "status": self.status, "state": self.state})
         self.texts = {name: "\n".join(lines) for name, lines in self.sections.items()}
         self.notes = shown.notes
+        if entry.kind == "plan" and gated_count(entry.fields):
+            self.notes = self.notes + [gated_note(gated_count(entry.fields))]
+        if entry.kind == "record":
+            ref = entry.fields.get("plan_ref")
+            plan = library.store.entries["plan"].get(ref) if isinstance(ref, str) else None
+            if plan is not None and gated_count(plan.fields):
+                self.notes = self.notes + [FOLLOWS_GATED_NOTE]
 
 
 class Library:

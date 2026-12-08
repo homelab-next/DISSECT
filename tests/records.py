@@ -7,11 +7,11 @@ SHA = hashlib.sha256(b"invented sample for tests").hexdigest()
 
 def plan(**over):
     base = {"schema": "dissect-plan/1", "id": "fk.script", "title": "Script", "summary": "A script, read as text.",
-            "identify": [{"text": "Note the file type from its header."}],
-            "deconstruct": [{"text": "List embedded items by hash.", "stop_condition": "Stop after three layers."}],
-            "inspect": [{"text": "Read the text."}], "study": [{"text": "Note every name."}],
-            "extract": [{"text": "List each block.", "stop_condition": "Stop after ten blocks."}],
-            "classify": [{"text": "Choose labels."}], "handling": [{"text": "Keep it in the isolated place."}]}
+            "identify": [{"text": "Note the file type from its header.", "action_effect": "read-only"}],
+            "deconstruct": [{"text": "List embedded items by hash.", "stop_condition": "Stop after three layers.", "action_effect": "read-only"}],
+            "inspect": [{"text": "Read the text.", "action_effect": "read-only"}], "study": [{"text": "Note every name.", "action_effect": "read-only"}],
+            "extract": [{"text": "List each block.", "stop_condition": "Stop after ten blocks.", "action_effect": "read-only"}],
+            "classify": [{"text": "Choose labels.", "action_effect": "read-only"}], "handling": [{"text": "Keep it in the isolated place.", "action_effect": "read-only"}]}
     base.update(over)
     return {k: v for k, v in base.items() if v is not None}
 
