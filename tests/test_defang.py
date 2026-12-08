@@ -117,15 +117,31 @@ class NoWayBack(unittest.TestCase):
         for path in sorted((REPO / "dissectlib").glob("*.py")):
             yield path.name, ast.parse(path.read_text(encoding="utf-8"))
 
-    def test_no_name_or_text_says_refang(self):
-        for path in sorted((REPO / "dissectlib").rglob("*")):
-            if path.is_file() and path.suffix in (".py", ".toml", ".json"):
-                self.assertNotRegex(path.read_text(encoding="utf-8").lower(), r"refang|unfang|re-fang|unhxxp")
+    WORDS = r"(?i)refang|unfang|re_fang|re-fang|unhxxp|undefang|fang_back|to_live|make_live|revive|restore_live"
+
+    def test_no_name_says_refang(self):
+        """Ruling 2 of the reconciliation: neither the library nor the checker holds a function, argument or command that turns a
+        defanged value live. The NAMES of the whole package are read (functions, classes, arguments, variables, attributes,
+        keywords, the strings given to add_parser, add_argument and the like); a plain sentence of documentation or a comment
+        that says there is no such thing is allowed."""
         for name, tree in self.trees():
             for node in ast.walk(tree):
-                for word in (getattr(node, "name", None), getattr(node, "id", None), getattr(node, "attr", None)):
+                words = [getattr(node, "name", None), getattr(node, "id", None), getattr(node, "attr", None),
+                         getattr(node, "arg", None)]
+                if isinstance(node, ast.Call) and getattr(node.func, "attr", "") in ("add_parser", "add_argument", "add_subparsers"):
+                    words += [a.value for a in node.args if isinstance(a, ast.Constant) and isinstance(a.value, str)]
+                for word in words:
                     if isinstance(word, str):
-                        self.assertNotRegex(word, r"(?i)(?<!de)fang", f"{name}: {word}")
+                        self.assertNotRegex(word, self.WORDS, f"{name}: {word}")
+
+    def test_no_command_argument_or_tool_has_such_a_name(self):
+        from dissectlib import cli, describe, mcp
+        top = cli.parser()
+        subs = [a for a in top._actions if a.choices][0].choices
+        names = list(subs) + [a.dest for p in subs.values() for a in p._actions] + [c["name"] for c in describe.COMMANDS]
+        names += [t["name"] for t in mcp.TOOL_LIST] + [n for t in mcp.TOOL_LIST for n in t["inputSchema"]["properties"]]
+        for name in names:
+            self.assertNotRegex(str(name), self.WORDS)
 
     def test_no_call_puts_a_dot_an_at_or_a_scheme_where_a_defanged_mark_was(self):
         for name, tree in self.trees():

@@ -12,17 +12,15 @@ import copy
 import hashlib
 import json
 import os
-import shutil
-import tempfile
 
 SECTIONS = ("identify", "deconstruct", "inspect", "study", "extract", "classify", "handling")
 DEFINED = {
-    "plan": ("schema", "id", "title", "summary") + SECTIONS + ("references", "replaces", "defaults", "gap_notes", "created",
-                                                               "reference_checks"),
-    "label": ("schema", "id", "definition", "naming_rule", "techniques", "proposal", "replaces", "defaults", "gap_notes",
-              "created", "reference_checks"),
+    "plan": ("schema", "id", "version", "title", "summary") + SECTIONS + ("references", "replaces", "review_date", "defaults",
+                                                                         "gap_notes", "created", "reference_checks"),
+    "label": ("schema", "id", "version", "definition", "naming_rule", "techniques", "proposal", "references", "replaces",
+              "review_date", "defaults", "gap_notes", "created", "reference_checks"),
     "record": ("schema", "id", "sample", "plan_ref", "findings", "indicators", "embedded", "classification", "by",
-               "by_model", "replaces", "defaults", "gap_notes", "created", "reference_checks"),
+               "by_model", "references", "replaces", "review_date", "defaults", "gap_notes", "created", "reference_checks"),
 }
 KIND_OF_SUB = {"plans": "plan", "labels": "label", "records": "record"}
 
@@ -40,10 +38,9 @@ def text_hash(text):
 
 
 def temp_folder(testcase):
-    """The one place a test makes a temporary folder: unique, and removed by its exact path when the test ends."""
-    path = tempfile.mkdtemp(prefix="dissect-lint-test-")
-    testcase.addCleanup(shutil.rmtree, path, True)
-    return path
+    """The suite's one temporary-folder helper (tests/support.py), as a text."""
+    from .support import tmp
+    return str(tmp(testcase))
 
 
 def seal(rec, kind):
@@ -81,7 +78,7 @@ def full_sections(kind_word, depth_word="maximum nesting depth of 3"):
                          "header observations")],
         "study": [step("Read the structure in words and note what it could do, without running anything.", None,
                        "what it could do")],
-        "extract": [step("Copy out every name, address and address-like text that is plainly stored.", None,
+        "extract": [step("Copy out every name, address and address-like text that is plainly stored.", depth_word,
                          "each one, defanged, with where it was found")],
         "classify": [step("Choose the nearest labels and say what evidence would change the choice.", None,
                           "labels, techniques, confidence, would_change")],
@@ -105,6 +102,7 @@ def ind(t, v, where="strings", conf="medium"):
     return d
 
 
+CATALOGUE = {"library": "hunt", "version": "0.1.0", "content_sha256": text_hash("snapshot")}
 SAMPLE_1 = text_hash("invented sample text one")
 
 
@@ -203,15 +201,15 @@ def records():
     rs["ANL-0009"] = record(9, "fk.archive", "fk.archive@1", size=11, replaces="ANL-0099")
     ds = {}
     d = lambda n, target, h, word, **kw: ds.__setitem__(f"DEC-{n:04d}", decision(n, target, h, word, **kw))
-    d(1, "ANL-0001", whole_hash(rs["ANL-0001"], "record"), "approve", date="2026-12-01")
+    d(1, "ANL-0001", whole_hash(rs["ANL-0001"], "record"), "accept", date="2026-12-01")
     d(2, "ANL-0002", whole_hash(rs["ANL-0002"], "record"), "reject", date="2026-12-02", reason="Not enough evidence yet.")
-    d(10, "ANL-0002", whole_hash(rs["ANL-0002"], "record"), "approve", date="2026-12-02")
-    d(3, "ANL-0003", whole_hash(rs["ANL-0003"], "record"), "approve")
-    d(4, "fk.native-executable@1", whole_hash(plans["fk.native-executable@1"], "plan"), "approve")
+    d(10, "ANL-0002", whole_hash(rs["ANL-0002"], "record"), "accept", date="2026-12-02")
+    d(3, "ANL-0003", whole_hash(rs["ANL-0003"], "record"), "accept")
+    d(4, "fk.native-executable@1", whole_hash(plans["fk.native-executable@1"], "plan"), "accept")
     d(5, "fk.script@1", whole_hash(plans["fk.script@1"], "plan"), "reject", reason="Replaced.")
-    d(6, "ANL-0008", "0" * 64, "approve")
-    d(7, "cap.persistence@1", whole_hash(labels["cap.persistence@1"], "label"), "approve")
-    d(8, "ANL-0007", whole_hash(rs["ANL-0007"], "record"), "approve", date="2026-12-01")
+    d(6, "ANL-0008", "0" * 64, "accept")
+    d(7, "cap.persistence@1", whole_hash(labels["cap.persistence@1"], "label"), "accept")
+    d(8, "ANL-0007", whole_hash(rs["ANL-0007"], "record"), "accept", date="2026-12-01")
     d(9, "ANL-0007", whole_hash(rs["ANL-0007"], "record"), "reject", date="2026-12-05", reason="A later look says no.")
     d(11, "kind.native-executable@1", whole_hash(labels["kind.native-executable@1"], "label"), "reject",
       reason="Too broad.")

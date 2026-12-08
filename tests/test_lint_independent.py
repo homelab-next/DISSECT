@@ -92,7 +92,7 @@ class Independent(unittest.TestCase):
                                         "write_bytes", "truncate"))
                 if name == "open":
                     mode = node.args[1] if len(node.args) > 1 else None
-                    self.assertTrue(isinstance(mode, ast.Constant) and mode.value == "rb", "open only to read bytes")
+                    self.assertTrue(isinstance(mode, ast.Constant) and mode.value == "r", "open only to read text")
 
     def test_it_never_walks_into_a_sample_path(self):
         # it opens only files it lists in the data folder or the catalogue files it is given: no glob, no walk

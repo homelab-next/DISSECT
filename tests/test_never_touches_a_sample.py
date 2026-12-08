@@ -13,6 +13,13 @@ from .support import REPO, inproc, run, tmp, write
 
 PACKAGE = REPO / "dissectlib"
 HELPER = "safefile.py"
+# the ONE other module that reads files itself, by the planner's ruling: the independent checker, whose independence matters more
+# than a single helper. Both exemptions are named here; a third makes the scan fail.
+CHECKER = "lint.py"
+EXEMPT = (HELPER, CHECKER)
+# what the checker may call in the file system: read-only (an open is in text mode, "r"; nothing is written, removed or renamed)
+CHECKER_MAY = {"open", "listdir", "isdir", "isfile", "islink", "exists", "getsize"}
+CHECKER_ENTRIES = {"check_folder", "derive_states", "derive_gaps", "check_answer", "check_findings", "main"}
 BANNED_IMPORTS = {"subprocess", "shutil", "socket", "ssl", "http", "urllib", "ftplib", "smtplib", "telnetlib", "poplib", "imaplib",
                   "xmlrpc", "zipfile", "tarfile", "gzip", "bz2", "lzma", "zlib", "mmap", "ctypes", "importlib", "pickle",
                   "marshal", "tempfile", "glob", "fnmatch", "pty", "signal", "multiprocessing", "threading", "asyncio",
@@ -56,7 +63,7 @@ class Code(unittest.TestCase):
 
     def test_every_call_that_reaches_the_file_system_is_in_the_one_helper(self):
         for path in modules():
-            if path.name == HELPER:
+            if path.name in EXEMPT:
                 continue
             for node in calls(ast.parse(path.read_text(encoding="utf-8"))):
                 f = node.func
@@ -67,6 +74,70 @@ class Code(unittest.TestCase):
                     self.assertNotIn(f.attr, FILE_ATTRS, where)
                     if f.attr in OS_ONLY and isinstance(f.value, ast.Name):
                         self.assertNotEqual(f.value.id, "os", where)
+
+    def test_exactly_two_modules_reach_the_file_system_and_both_are_named(self):
+        reaching = set()
+        for path in modules():
+            for node in calls(ast.parse(path.read_text(encoding="utf-8"))):
+                f = node.func
+                name = f.id if isinstance(f, ast.Name) else (f.attr if isinstance(f, ast.Attribute) else "")
+                if name in FILE_ATTRS:
+                    reaching.add(path.name)
+        self.assertEqual(reaching, set(EXEMPT))
+        self.assertEqual(set(EXEMPT), {"safefile.py", "lint.py"})
+
+    def test_the_checker_only_reads_and_is_reached_only_from_its_entries(self):
+        """For lint.py the scan asserts instead: every open is read-only text mode with a size cap, is reached only from the
+        entries that take the data folder (or the snapshot files named on the command line), no link is followed out of the
+        folder, and no write, delete, rename, process, network or archive call exists in it."""
+        source = (PACKAGE / CHECKER).read_text(encoding="utf-8")
+        tree = ast.parse(source)
+        funcs = {n.name: n for n in ast.walk(tree) if isinstance(n, (ast.FunctionDef,))}
+        names = lambda fn: {(c.func.attr if isinstance(c.func, ast.Attribute) else getattr(c.func, "id", "")) for c in calls(fn)}
+        opens = {n for n, fn in funcs.items() if "open" in names(fn)}
+        self.assertEqual(opens, {"_file", "_snapshots"})
+        for node in calls(tree):
+            f = node.func
+            name = f.id if isinstance(f, ast.Name) else (f.attr if isinstance(f, ast.Attribute) else "")
+            if name in FILE_ATTRS:
+                self.assertIn(name, CHECKER_MAY, f"lint.py line {node.lineno}")
+            if name == "open":
+                mode = node.args[1]
+                self.assertTrue(isinstance(mode, ast.Constant) and mode.value == "r", "read-only text mode")
+                kinds = {k.arg: k.value for k in node.keywords}
+                self.assertEqual(kinds["encoding"].value, "utf-8")
+        for fn in (funcs["_file"], funcs["_snapshots"]):
+            self.assertIn("read", names(fn))       # a bounded read(cap + 1), never an unbounded one
+            for c in calls(fn):
+                if isinstance(c.func, ast.Attribute) and c.func.attr == "read":
+                    self.assertEqual(len(c.args), 1, "a read with a size cap")
+        self.assertIn("islink", names(funcs["_file"]))
+        self.assertIn("islink", names(funcs["__init__"]))
+        # who reaches an open: the call graph of lint.py, followed up to the functions nothing else calls
+        graph = {n: {("__init__" if c == "_Model" else c) for c in names(fn)} & set(funcs) for n, fn in funcs.items()}
+        reaching, todo = set(), {"_file", "_snapshots"}
+        while todo:
+            n = todo.pop()
+            reaching.add(n)
+            todo |= {m for m, cs in graph.items() if n in cs} - reaching
+        called_inside = {c for m in reaching for c in graph[m]} & reaching
+        roots = reaching - called_inside
+        self.assertTrue(roots <= CHECKER_ENTRIES, roots)
+
+    def test_the_checker_follows_no_link_out_of_the_folder_and_writes_nothing(self):
+        from dissectlib import lint
+        base = tmp(self)
+        outside = base / "outside.json"
+        outside.write_text("{}", encoding="utf-8")
+        data = base / "data"
+        (data / "records").mkdir(parents=True)
+        (data / "records" / "ANL-0001.json").symlink_to(outside)
+        (data / "plans").symlink_to(base)          # a folder of records that is a link
+        before = sorted(p.name for p in base.rglob("*"))
+        problems, _ = lint.check_folder(str(data))
+        self.assertTrue(any("not a regular file" in p for p in problems), problems)
+        self.assertTrue(any("not a folder of records" in p for p in problems), problems)
+        self.assertEqual(before, sorted(p.name for p in base.rglob("*")))
 
     def test_the_helper_reads_only_through_two_size_capped_readers(self):
         tree = ast.parse((PACKAGE / HELPER).read_text(encoding="utf-8"))
@@ -87,7 +158,7 @@ class Code(unittest.TestCase):
         data folder and the overlay through read_stored and names (the store and the overlay only)."""
         users = {"read_record_file": set(), "read_stored": set(), "names": set(), "write_new": set()}
         for path in modules():
-            if path.name == HELPER:
+            if path.name in EXEMPT:
                 continue
             for node in calls(ast.parse(path.read_text(encoding="utf-8"))):
                 f = node.func

@@ -202,7 +202,7 @@ def _cases():
     add("sample size a text", ed("records", "ANL-0001", lambda r: r["sample"].__setitem__("size", "10")), "SCHEMA")
     add("sample file kind of no shape", ed("records", "ANL-0001", lambda r: r["sample"].__setitem__("file_kind", "pe32")), "SCHEMA")
     add("sample file kind is a capability", ed("records", "ANL-0001", lambda r: r["sample"].__setitem__("file_kind", "cap.persistence")), "SCHEMA")
-    add("sample missing its hash", ed("records", "ANL-0001", lambda r: r["sample"].pop("sha256")), "SCHEMA")
+    add("sample hash of no shape", ed("records", "ANL-0001", lambda r: r["sample"].__setitem__("sha256", "zz")), "SCHEMA")
     add("sample is a list", ed("records", "ANL-0001", setk("sample", [])), "SCHEMA")
     add("embedded sha256 bad", ed("records", "ANL-0001", lambda r: r["embedded"][0].__setitem__("sha256", "zz")), "SCHEMA")
     add("embedded size bad", ed("records", "ANL-0001", lambda r: r["embedded"][0].__setitem__("size", -3)), "SCHEMA")
@@ -330,6 +330,7 @@ class Versions(Base):
         recs = L.records()
         rec = recs["plans"].pop("fk.archive@1")
         rec["version"] = 4
+        L.seal(rec, "plan")
         recs["plans"]["fk.archive"] = rec
         self.assertEqual(self.lint(recs)[0], [])
         self.assertIn("fk.archive@4", lint.derive_states(self.folder(recs)))
@@ -341,7 +342,7 @@ class Versions(Base):
     def test_a_decision_on_a_bare_id_binds_the_highest_version(self):
         recs = L.records()
         recs["decisions"]["DEC-0012"] = L.decision(12, "fk.script", L.whole_hash(recs["plans"]["fk.script@2"], "plan"),
-                                                   "approve")
+                                                   "accept")
         s = lint.derive_states(self.folder(recs))
         self.assertEqual(s["fk.script@2"], "accepted-stated")
         problems, notes = self.lint(recs)
@@ -432,8 +433,8 @@ class Gaps(Base):
         recs = L.mutated(L.records(), "plans", "fk.archive@1", lambda r: r["deconstruct"][0].__setitem__("stop_condition", " "))
         self.assertIn(("fk.archive@1", "step in section deconstruct has no stop condition"), self.gaps(recs))
 
-    def test_a_step_that_unpacks_in_another_section_needs_a_stop_condition(self):
-        recs = L.mutated(L.records(), "plans", "fk.archive@1", lambda r: r["study"][0].__setitem__("text", "Unpack the inner layer."))
+    def test_a_step_that_says_it_takes_something_apart_in_another_section_needs_a_stop_condition(self):
+        recs = L.mutated(L.records(), "plans", "fk.archive@1", lambda r: r["study"][0].__setitem__("takes_apart", True))
         self.assertIn(("fk.archive@1", "step in section study has no stop condition"), self.gaps(recs))
 
     def test_a_gap_is_never_a_problem_and_never_a_note_of_the_check(self):
@@ -482,7 +483,7 @@ class Gaps(Base):
 
 class ReferenceChecks(Base):
     def rows(self, checked, sha):
-        return {"reference": "hunt:T1053.005", "checked": checked, "catalogue": "hunt" if checked else None,
+        return {"reference": "hunt:T1053.005", "checked": checked, "catalogue": L.CATALOGUE if checked else None,
                 "item_sha256": sha if checked else None, "reason": None if checked else "references: not checked (no catalogue for hunt)"}
 
     def recs(self, row):
@@ -652,7 +653,7 @@ class Main(Base):
     def test_the_catalogue_and_as_of_flags_are_read(self):
         s = L.sha("item")
         recs = L.mutated(L.records(), "plans", "fk.portable-document@1",
-                         setk("reference_checks", [{"reference": "hunt:T1053.005", "checked": True, "catalogue": "hunt",
+                         setk("reference_checks", [{"reference": "hunt:T1053.005", "checked": True, "catalogue": L.CATALOGUE,
                                                     "item_sha256": s, "reason": None}]))
         code, out = self.run_main(["--data", self.folder(recs), "--catalogue", self.snap({"T1053.005": L.sha("o")}),
                                    "--as-of", "2026-12-08", "--json"])
@@ -761,7 +762,7 @@ class Answer(Base):
 
     def test_a_decision_shown_with_the_wrong_hash_needs_a_stale_note(self):
         def dec(a):
-            a["data"]["decision"] = {"id": "DEC-0006", "target": "ANL-0008", "target_sha256": "0" * 64, "decision": "approve"}
+            a["data"]["decision"] = {"id": "DEC-0006", "target": "ANL-0008", "target_sha256": "0" * 64, "decision": "accept"}
             a["notes"] = [n for n in a["notes"] if "stale" not in n]
         self.assertIn("S25", codes(self.ans(dec)))
 

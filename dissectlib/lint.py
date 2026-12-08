@@ -36,7 +36,7 @@ PLAN_SECTIONS = ("identify", "deconstruct", "inspect", "study", "extract", "clas
 INDICATOR_TYPES = ("domain", "url", "address", "email", "file-hash", "file-name", "path", "registry-key", "mutex", "text")
 NETWORK_TYPES = ("domain", "url", "address", "email")
 CONFIDENCE = ("low", "medium", "high")
-DECISION_WORDS = ("approve", "reject")
+DECISION_WORDS = ("accept", "reject")
 STATES = ("draft", "accepted-stated", "rejected-stated", "superseded", "suggested")
 TRUST_WORDS = ("skeleton", "drafted", "reviewed", "tested")
 DANGER_CLASSES = ("fetch-and-run", "obscured", "instruction", "weakens-defence", "grants-access", "wipe", "command-shape")
@@ -53,18 +53,20 @@ KINDS = (("plan", "plans", "dissect-plan/1"), ("label", "labels", "dissect-label
          ("record", "records", "dissect-record/1"), ("decision", "decisions", "dissect-decision/1"))
 
 # the keys each schema defines (design section 1), `content_hash` aside. `reference_checks` is the optional schema key of
-# the sibling reconciliations; `version` is NOT a schema key (see docs/notes.md: it is part of the file name).
+# the sibling reconciliations; `version` (plans and labels), `references` and `review_date` are schema keys too (design 1).
 DEFINED = {
-    "plan": ("schema", "id", "title", "summary") + PLAN_SECTIONS + ("references", "replaces", "defaults", "gap_notes",
-                                                                    "created", "reference_checks"),
-    "label": ("schema", "id", "definition", "naming_rule", "techniques", "proposal", "replaces", "defaults", "gap_notes",
-              "created", "reference_checks"),
+    "plan": ("schema", "id", "version", "title", "summary") + PLAN_SECTIONS + ("references", "replaces", "review_date",
+                                                                              "defaults", "gap_notes", "created",
+                                                                              "reference_checks"),
+    "label": ("schema", "id", "version", "definition", "naming_rule", "techniques", "proposal", "references", "replaces",
+              "review_date", "defaults", "gap_notes", "created", "reference_checks"),
     "record": ("schema", "id", "sample", "plan_ref", "findings", "indicators", "embedded", "classification", "by",
-               "by_model", "replaces", "defaults", "gap_notes", "created", "reference_checks"),
+               "by_model", "references", "replaces", "review_date", "defaults", "gap_notes", "created",
+               "reference_checks"),
     "decision": ("schema", "id", "target", "target_sha256", "decision", "by", "date", "reason"),
 }
 # keys a person gave for the hash of `content_hash` (design 1.1.1 as overridden by family ruling 1)
-EXEMPT_KEYS = ("content_hash", "version")
+EXEMPT_KEYS = ("content_hash",)
 
 PLAN_ID = re.compile(r"fk\.[a-z][a-z0-9-]{1,30}\Z")
 LABEL_ID = re.compile(r"(?:cap|fam|kind)\.[a-z][a-z0-9-]{1,30}\Z")
@@ -82,7 +84,7 @@ PLACEHOLDER = re.compile(r"\[withheld: ([^\]]*)\]")
 SCHEME = re.compile(r"(?:https?|ftp)://", re.IGNORECASE)
 SELF_PLAN_REF = re.compile(r"(fk\.[a-z][a-z0-9-]{1,30})@([1-9]\d*)\Z")
 COMMAND_SHAPE = re.compile(r"(?:^|\s)--[a-z][\w-]+|`|\$\(|\bsudo\b|\|\s*\w+|^\s*[$>#]\s|\b\w+\.exe\b", re.IGNORECASE)
-TAKES_APART = re.compile(r"\b(?:unpack|unzip|decompress|uncompress|peel|expand|unwrap)\w*", re.IGNORECASE)
+APART_SECTIONS = ("deconstruct", "extract")      # design 5.4: a step takes something apart unless it says `takes_apart: false`
 
 # a sample is hash, size and kind only; a key that names content or a place is a hard problem anywhere
 SAMPLE_KEYS = ("sha256", "size", "file_kind")
@@ -102,7 +104,7 @@ GAP_ROWS = (
     r"label \S+ used but not stored", r"technique \S+ has unknown shape",
     r"required field missing: \S+", r"indicator \d+ was defanged at intake",
     r".{1,300} names missing (?:plan|label|record|decision) \S+",
-    r"names no item of the \S+ catalogue", r"names \d+ items of the \S+ catalogue: a person must choose",
+    r"(?:\S+ )?names no item of the \S+ catalogue", r"(?:\S+ )?names \d+ items of the \S+ catalogue: a person must choose",
     r"level not in the known list, kept as other",
     r"stale: the item is no longer in the \S+ catalogue",
     r"stale: the decision was written against a different version of the record",
@@ -111,9 +113,33 @@ GAP_ROWS = (
     r"indicator type \S+ not in the known list, kept as stated",
     r"[\w.-]+ is longer than 1000 characters and was cut",
     r"[\w.-]+: invisible or control characters were removed",
+    # the wordings of intake that the design's table of 2.4.1 adds (one list, used by the library and by this checker)
+    r"[\w ]+ is not a list, read as empty", r"id not of the form \S+, read as \S+",
+    r"version is not a whole number from 1 to 999999, read as 1",
+    r"created is not a calendar date YYYY-MM-DD, read as the date of the add",
+    r"review_date is not a calendar date YYYY-MM-DD, read as not stated",
+    r"replaces is not an ID of this kind, read as not stated",
+    r"step \d+ in section \S+ is not a table or a text, read as empty",
+    r"step \d+ in section \S+ has an action_effect that is not read-only: read as not allowed",
+    r"plan section \S+ is not a list of steps, read as empty",
+    r"sample is not a table, read as not stated",
+    r"sample (?:sha256 is not a SHA-256|size is not a whole number|file_kind is not a plan ID), read as not stated",
+    r"plan_ref names no version and no plan of that ID is stored, read as not stated",
+    r"plan_ref is not <id>@<version>, read as not stated",
+    r"indicator \d+ is not a table, left out", r"indicator \d+ is a file-hash that is not hexadecimal digits only: kept as text",
+    r"indicator confidence not in the known list, read as low",
+    r"classification is not a table, read as not stated",
+    r"classification confidence not stated or not in the known list, read as low",
+    r"by_model is not true or false, read as true \(the cautious reading\)",
+    r"finding \d+ is not a table, left out", r"finding \d+ section not in the known list, kept as other",
+    r"finding \d+ was defanged at intake",
+    r"embedded item \d+ has no (?:SHA-256|whole-number size), read as not stated",
+    r"a number with a fraction was read as nothing: no float is stored",
 )
 DEFAULT_ROWS = (r"by_model: false \(default\)", r"references: not checked \(no catalogue for \S+\)",
-                r"indicator confidence: low \(default\)", r".{1,200} \(default\)")
+                r"indicator confidence: low \(default\)", r"version: 1 \(default\)",
+                r"created: \d{4}-\d{2}-\d{2} \(default, the date of the add\)",
+                r"plan_ref: \S+@[1-9]\d* \(default, the highest stored version\)")
 GAP_RE = [re.compile(p + r"\Z") for p in GAP_ROWS]
 DEFAULT_RE = [re.compile(p + r"\Z") for p in DEFAULT_ROWS]
 
@@ -267,11 +293,14 @@ class _Model:
     """Every stored record of a folder, read as data. `nodes` maps (kind, id, version) to (file, record); a record or a
     decision is always version 1."""
 
-    def __init__(self, path, rep=None):
+    def __init__(self, path, rep=None, view=None):
         self.path = path
         self.rep = rep or _Report()
         self.nodes = {}
         self.bad = set()
+        if view is not None:
+            self._from_view(view)
+            return
         try:
             if not os.path.isdir(path):
                 raise FolderUnreadable("not a folder")
@@ -293,6 +322,19 @@ class _Model:
                 raise FolderUnreadable(sub)
             for name in names:
                 self._file(kind, sub, schema, base, name)
+        self._finish(found)
+
+    def _from_view(self, view):
+        """The folder as it WOULD be: {path inside the folder: text of the file}, already in memory (nothing is read)."""
+        found = False
+        for kind, sub, schema in KINDS:
+            names = sorted(rel[len(sub) + 1:] for rel in view if rel.startswith(sub + "/") and "/" not in rel[len(sub) + 1:])
+            found = found or bool(names)
+            for name in names:
+                self._file(kind, sub, schema, None, name, view[f"{sub}/{name}"])
+        self._finish(found)
+
+    def _finish(self, found):
         if not found:
             self.rep.soft(".", "no record folder (plans, labels, records, decisions) is there")
         self.versions = {}
@@ -302,22 +344,25 @@ class _Model:
             self.versions[key].sort()
         self._derive()
 
-    def _file(self, kind, sub, schema, base, name):
+    def _file(self, kind, sub, schema, base, name, given=None):
         file = f"{sub}/{name}"
-        full = os.path.join(base, name)
         if not name.endswith(".json"):
             self.rep.soft(file, "a file that is not a record file (.json), not read")
             return
-        if os.path.islink(full) or not os.path.isfile(full):
-            self.rep.hard("FILE", file, "not a regular file")
-            return
         try:
-            if os.path.getsize(full) > FILE_BYTES:
+            if given is None:
+                full = os.path.join(base, name)
+                if os.path.islink(full) or not os.path.isfile(full):
+                    self.rep.hard("FILE", file, "not a regular file")
+                    return
+                with open(full, "r", encoding="utf-8", newline="") as fh:
+                    text = fh.read(FILE_BYTES + 1)
+            else:
+                text = given
+            if len(text.encode("utf-8")) > FILE_BYTES:
                 self.rep.hard("FILE", file, "larger than 1 MB")
                 return
-            with open(full, "rb") as fh:
-                text = fh.read().decode("utf-8")
-            if text.startswith("﻿"):
+            if text.startswith("\ufeff"):
                 text = text[1:]
             rec = _loads(text)
         except (OSError, ValueError, RecursionError) as e:
@@ -487,7 +532,7 @@ class _Model:
         win = self.winning(key)
         if win is None:
             return "draft"
-        return "accepted-stated" if self.rec(win).get("decision") == "approve" else "rejected-stated"
+        return "accepted-stated" if self.rec(win).get("decision") == "accept" else "rejected-stated"
 
 
 # ---- derived states and gaps ----------------------------------------------------------------------------------------
@@ -507,7 +552,8 @@ def _blank(x):
 def _takes_apart(section, step):
     if not isinstance(step, dict):
         return False
-    return section == "deconstruct" or (_isstr(step.get("text")) and TAKES_APART.search(step["text"]) is not None)
+    flag = step.get("takes_apart")
+    return flag if isinstance(flag, bool) else section in APART_SECTIONS
 
 
 def _gaps_of(m, key):
@@ -696,8 +742,6 @@ def _shape(rep, file, rec, spec, optional=(), kind="x"):
     for key in rec:
         if key in spec or key in optional or key in COMPUTED_KEYS or key == "content_hash" or _sample_key(key):
             continue
-        if key == "version" and kind in ("plan", "label"):
-            continue
         rep.soft(file, f"unknown key `{fold_line(str(key))[:30]}`: it changes neither hash (family ruling 1)")
 
 
@@ -777,11 +821,13 @@ def _steps(rep, file, rec):
             for field in ("stop_condition", "record"):
                 if field in step and not _opt_str(step[field]):
                     rep.hard("SCHEMA", where, f"`{field}` is not text or null")
+            if "takes_apart" in step and not isinstance(step["takes_apart"], bool):
+                rep.hard("SCHEMA", where, "`takes_apart` is not true or false")
             eff = step.get("action_effect", "read-only")
             if eff != "read-only":
                 rep.hard("S41", where, "action_effect is not read-only: these slices allow nothing else")
             for key in step:
-                if key not in ("text", "stop_condition", "record", "action_effect") and not _sample_key(key) \
+                if key not in ("text", "stop_condition", "record", "action_effect", "takes_apart") and not _sample_key(key) \
                         and key not in COMPUTED_KEYS:
                     rep.soft(where, f"unknown key `{fold_line(str(key))[:30]}`")
             for field in ("text", "stop_condition", "record"):
@@ -797,7 +843,7 @@ def _check_plans(m, rep, snaps):
         _shape(rep, file, rec, {"schema": lambda x: x == "dissect-plan/1", "id": _isstr, "title": _isstr,
                                 "summary": _isstr, "references": _liststr, "replaces": _opt_str,
                                 "defaults": _liststr, "gap_notes": _liststr},
-               optional=PLAN_SECTIONS + ("created", "reference_checks"), kind="plan")
+               optional=PLAN_SECTIONS + ("created", "reference_checks", "version", "review_date"), kind="plan")
         _steps(rep, file, rec)
         refs = rec.get("references") if isinstance(rec.get("references"), list) else []
         if len(refs) > 50:
@@ -816,7 +862,7 @@ def _check_labels(m, rep, snaps):
         _shape(rep, file, rec, {"schema": lambda x: x == "dissect-label/1", "id": _isstr, "definition": _isstr,
                                 "naming_rule": _isstr, "techniques": _liststr, "proposal": _isstr,
                                 "replaces": _opt_str, "defaults": _liststr, "gap_notes": _liststr},
-               optional=("created", "reference_checks"), kind="label")
+               optional=("created", "reference_checks", "version", "references", "review_date"), kind="label")
         techs = rec.get("techniques") if isinstance(rec.get("techniques"), list) else []
         if len(techs) > 50:
             rep.soft(file, "more than 50 techniques (a cut should have been counted)", "S35")
@@ -832,12 +878,13 @@ def _sample_check(rep, file, sample, where="sample"):
     for k in sample:
         if k not in SAMPLE_KEYS:
             rep.hard("S40", file, f"{where} holds a key `{fold_line(str(k))[:30]}`: a sample is hash, size and kind only")
-    if not _hex(sample.get("sha256")):
+    # a field not stated is null (design 2.4: a gap, the file is kept); a value that is there must have its shape
+    if sample.get("sha256") is not None and not _hex(sample.get("sha256")):
         rep.hard("SCHEMA", file, f"{where}.sha256 is not 64 lower-case hex digits")
-    if not (_isint(sample.get("size")) and sample["size"] >= 0):
+    if sample.get("size") is not None and not (_isint(sample.get("size")) and sample["size"] >= 0):
         rep.hard("SCHEMA", file, f"{where}.size is not a non-negative integer")
     fk = sample.get("file_kind")
-    if not (_isstr(fk) and (PLAN_ID.match(_split_ref(fk)[0]) or LABEL_ID.match(fk) and fk.startswith("kind."))):
+    if fk is not None and not (_isstr(fk) and (PLAN_ID.match(_split_ref(fk)[0]) or LABEL_ID.match(fk) and fk.startswith("kind."))):
         rep.hard("SCHEMA", file, f"{where}.file_kind is not a file-kind ID (fk.<slug> or kind.<slug>)")
 
 
@@ -850,7 +897,7 @@ def _check_records(m, rep, snaps):
                                 "replaces": _opt_str, "defaults": _liststr, "gap_notes": _liststr,
                                 "findings": lambda x: isinstance(x, list), "indicators": lambda x: isinstance(x, list),
                                 "embedded": lambda x: isinstance(x, list)},
-               optional=("sample", "classification", "created", "reference_checks"), kind="record")
+               optional=("sample", "classification", "created", "reference_checks", "references", "review_date"), kind="record")
         _sample_check(rep, file, rec.get("sample"))
         ref = rec.get("plan_ref")
         if _isstr(ref):
@@ -891,9 +938,9 @@ def _check_records(m, rep, snaps):
             for k in e:
                 if k not in EMBEDDED_KEYS:
                     rep.hard("S40", where, f"holds a key `{fold_line(str(k))[:30]}`: an embedded file is hash and size only")
-            if not _hex(e.get("sha256")):
+            if e.get("sha256") is not None and not _hex(e.get("sha256")):
                 rep.hard("SCHEMA", where, "sha256 is not 64 lower-case hex digits")
-            if not (_isint(e.get("size")) and e["size"] >= 0):
+            if e.get("size") is not None and not (_isint(e.get("size")) and e["size"] >= 0):
                 rep.hard("SCHEMA", where, "size is not a non-negative integer")
         cls = rec.get("classification")
         if cls is not None:
@@ -976,7 +1023,7 @@ def _check_decisions(m, rep, as_of):
             rep.hard("SCHEMA", file, "content_hash is not 64 lower-case hex digits")
         word = rec.get("decision")
         if word not in DECISION_WORDS:
-            rep.soft(file, f"decision word {_one(word) if _isstr(word) else '?'} is not approve or reject: it counts for "
+            rep.soft(file, f"decision word {_one(word) if _isstr(word) else '?'} is not accept or reject: it counts for "
                            "nothing", "S55")
         tgt = m.dec[key]
         if tgt is None:
@@ -990,8 +1037,8 @@ def _check_decisions(m, rep, as_of):
                 rep.soft(file, "target names no version: read as the highest stored version", "S55")
         if word == "reject" and _blank(rec.get("reason")):
             rep.hard("S12", file, "a rejection without a reason")
-        if word == "approve" and rec.get("reason") is not None:
-            rep.soft(file, "an approval holds a reason (null for approve)", "S55")
+        if word == "accept" and rec.get("reason") is not None:
+            rep.soft(file, "an acceptance holds a reason (null for accept)", "S55")
         if as_of and _date(rec.get("date")) and rec["date"] > as_of:
             rep.soft(file, "dated after --as-of", "S58")
 
@@ -1003,11 +1050,11 @@ def _snapshots(catalogues, rep):
         doc = c
         if not isinstance(c, dict):
             try:
-                with open(c, "rb") as fh:
+                with open(c, "r", encoding="utf-8", newline="") as fh:
                     raw = fh.read(FILE_BYTES * 10 + 1)
                 if len(raw) > FILE_BYTES * 10:
                     raise ValueError
-                doc = _loads(raw.decode("utf-8"))
+                doc = _loads(raw)
             except (OSError, ValueError, TypeError, RecursionError):
                 rep.soft(label, "a snapshot that is not readable: counted as not supplied")
                 continue
@@ -1025,6 +1072,12 @@ def _snapshots(catalogues, rep):
     return out
 
 
+def _ok_catalogue(x):
+    """null, or the snapshot used: {library, version, content_sha256} (the design of 2.6, as in the sibling libraries)."""
+    return x is None or (isinstance(x, dict) and set(x) == {"library", "version", "content_sha256"}
+                         and _isstr(x["library"]) and _isstr(x["version"]) and _hex(x["content_sha256"]))
+
+
 def _reference_checks(rep, file, rec, snaps, refs):
     """Rows `{reference, checked, catalogue, item_sha256, reason}` against the supplied snapshots (design 2.6)."""
     rows = rec.get("reference_checks")
@@ -1039,7 +1092,7 @@ def _reference_checks(rep, file, rec, snaps, refs):
             rep.hard("SCHEMA", where, "a row is not {reference, checked, catalogue, item_sha256, reason}")
             continue
         ok = (_isstr(row["reference"]) and ":" in row["reference"] and isinstance(row["checked"], bool)
-              and _opt_str(row["catalogue"]) and (row["item_sha256"] is None or _hex(row["item_sha256"]))
+              and _ok_catalogue(row["catalogue"]) and (row["item_sha256"] is None or _hex(row["item_sha256"]))
               and _opt_str(row["reason"]))
         if not ok:
             rep.hard("SCHEMA", where, "a row has a field of the wrong type or shape")
@@ -1063,14 +1116,14 @@ def _reference_checks(rep, file, rec, snaps, refs):
                 rep.soft(where, "unchecked and no reason is given", "S31")
 
 
-def check_folder(path, catalogues=(), as_of=None):
+def check_folder(path, catalogues=(), as_of=None, view=None):
     """Check a data folder: returns (problems, notes), each a sorted list of one-line texts. `catalogues` are
     library-catalogue/1 files (or parsed documents). A folder that cannot be read raises FolderUnreadable."""
     rep = _Report()
     if as_of is not None and not _date(as_of):
         rep.hard("S21", "--as-of", "is not YYYY-MM-DD")
         as_of = None
-    m = _Model(path, rep)
+    m = _Model(path, rep, view)
     snaps = _snapshots(list(catalogues), rep)
     _check_plans(m, rep, snaps)
     _check_labels(m, rep, snaps)

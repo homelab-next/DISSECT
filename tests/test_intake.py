@@ -44,13 +44,15 @@ class Plans(Base):
         self.assertEqual(self.gaps("plans/fk.script@1.json"), [
             "title not stated", "summary not stated", "step in section extract has no stop condition", "plan section handling has no step"])
 
-    def test_a_step_that_is_not_read_only_is_read_as_not_allowed_and_reported(self):
-        self.add(plan(inspect=[{"text": "Look.", "action_effect": "changes"}]))
-        f = self.stored("plans/fk.script@1.json")
-        self.assertIn("step 1 in section inspect has an action_effect that is not read-only: read as not allowed", f["gap_notes"])
-        self.assertEqual(f["inspect"][0]["action_effect"], "changes")
-        code, document, _ = inproc(["get", "fk.script", "--section", "inspect", "--data", self.data])
-        self.assertIn("not allowed", document["data"]["text"])
+    def test_a_step_that_is_not_read_only_is_read_as_not_allowed_and_the_write_is_refused_by_the_checker(self):
+        """The reading names the gap; the checker (S41: a hard problem) refuses to keep it: exit 1, the reason, nothing written."""
+        code, document, _ = self.add(plan(inspect=[{"text": "Look.", "action_effect": "changes"}]))
+        self.assertEqual((code, document["error"]["code"]), (1, "rejected"))
+        self.assertTrue(any(p.startswith("S41 ") for p in document["error"]["problems"]), document["error"]["problems"])
+        self.assertEqual(list(self.data.iterdir()), [])
+        path = write(self.root, "dry.json", plan(id="fk.dry", inspect=[{"text": "Look.", "action_effect": "changes"}]))
+        code, document, _ = inproc(["add", path, "--date", "2026-01-02"])
+        self.assertEqual(document["data"]["files"][0]["gaps"], 1)      # the gap: read as not allowed (a dry run writes nothing)
 
     def test_a_step_that_takes_something_apart_needs_a_stop_condition_by_its_section_or_its_own_word(self):
         self.add(plan(inspect=[{"text": "Peel it.", "takes_apart": True}], deconstruct=[{"text": "Open.", "takes_apart": False}]))

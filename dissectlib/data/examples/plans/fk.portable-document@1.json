@@ -15,7 +15,7 @@
    "text": "State what further evidence would change the judgement."
   }
  ],
- "content_hash": "68b83dbdfea3768e631934449875d09fb0e30ff0dea161baf53de11c897a151c",
+ "content_hash": "b121b45a4400ae90b4638f2de9ee9527985e6c53b5354599f3f795560c00bc73",
  "created": "2026-01-03",
  "deconstruct": [
   {
@@ -39,8 +39,7 @@
   }
  ],
  "gap_notes": [
-  "title not stated",
-  "step 2 in section inspect has an action_effect that is not read-only: read as not allowed"
+  "title not stated"
  ],
  "handling": [
   {
@@ -84,7 +83,7 @@
    "text": "Note the objects that hold scripts, forms or launch actions, by name."
   },
   {
-   "action_effect": "changes",
+   "action_effect": "read-only",
    "record": "the page count",
    "stop_condition": null,
    "takes_apart": false,

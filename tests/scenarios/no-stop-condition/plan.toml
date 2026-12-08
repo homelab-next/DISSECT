@@ -7,7 +7,6 @@ text = "Note the file type from its header."
 
 [[inspect]]
 text = "Look at the header."
-action_effect = "changes"
 
 [[extract]]
 text = "Copy each embedded item's hash."

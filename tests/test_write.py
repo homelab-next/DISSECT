@@ -1,6 +1,6 @@
 """Every real write is checked before it is kept (family ruling 9): the hook is called once with the folder as it would be; a hard
 problem it returns refuses the write (exit 1, nothing written); a problem the folder already had does not. The hook is the
-independent checker's place: here it returns []."""
+independent checker's place (dissectlib/lint.py)."""
 import json
 import unittest
 from unittest import mock
@@ -17,8 +17,10 @@ class Hook(unittest.TestCase):
         self.data = self.root / "data"
         self.data.mkdir()
 
-    def test_the_hook_exists_and_says_nothing_for_now(self):
-        self.assertEqual(checkhook.check_before_write({"records/ANL-0001.json": "{}"}), [])
+    def test_the_hook_gives_the_checkers_hard_problems_and_nothing_for_a_clean_folder(self):
+        self.assertEqual(checkhook.check_before_write({}), [])
+        problems = checkhook.check_before_write({"records/ANL-0001.json": "{}"})
+        self.assertTrue(problems and all(p.split()[0].isupper() for p in problems), problems)
 
     def test_called_once_per_real_write_with_the_folder_as_it_would_be(self):
         seen = []

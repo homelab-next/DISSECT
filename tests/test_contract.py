@@ -12,9 +12,10 @@ import re
 import socket
 import subprocess
 import sys
-import tempfile
 import unittest
 from pathlib import Path
+
+from .support import tmp
 
 RUN = [sys.executable, "-m", "dissectlib"]              # this library's command
 # its MCP server, or None while it is not built
@@ -129,11 +130,11 @@ class Contract(unittest.TestCase):
                     self.assertIsInstance(found["private"], bool)
 
     def test_same_bytes_anywhere(self):
-        with tempfile.TemporaryDirectory(dir="/dev/shm" if os.path.isdir("/dev/shm") else None) as elsewhere:
-            other = {"TZ": "Pacific/Kiritimati", "LANG": "C", "LC_ALL": "C", "HOME": elsewhere, "COLUMNS": "40"}
-            for name, (command, code, out) in self.outputs.items():
-                with self.subTest(command=name):
-                    self.assertEqual(run(command["example"], env=other)[1], out)
+        elsewhere = str(tmp(self))
+        other = {"TZ": "Pacific/Kiritimati", "LANG": "C", "LC_ALL": "C", "HOME": elsewhere, "COLUMNS": "40"}
+        for name, (command, code, out) in self.outputs.items():
+            with self.subTest(command=name):
+                self.assertEqual(run(command["example"], env=other)[1], out)
 
     def test_hash(self):
         for name, command, _, found in self.documents():

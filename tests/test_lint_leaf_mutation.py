@@ -67,7 +67,7 @@ def allowed(sub, path, how, rec):
     pat = ".".join("*" if isinstance(p, int) else p for p in path)
     if sub == "decisions" and pat in ("by", "reason") and how == "change":
         return "a person's name or free reason: no other record says what it was (a decision has no content hash)"
-    if sub == "decisions" and pat == "reason" and how == "delete" and rec["decision"] == "approve":
+    if sub == "decisions" and pat == "reason" and how == "delete" and rec["decision"] == "accept":
         return "a missing optional key reads as its default with no note (family ruling 5): approve has a null reason"
     return None
 
@@ -123,7 +123,7 @@ class LeafMutation(unittest.TestCase):
         L.write(folder, recs)
         base = outcome(folder)
         rec = copy.deepcopy(recs["decisions"]["DEC-0010"])
-        rec["decision"] = "approve~"
+        rec["decision"] = "accept~"
         with open(os.path.join(folder, "decisions", "DEC-0010.json"), "w") as fh:
             json.dump(rec, fh)
         got = outcome(folder)

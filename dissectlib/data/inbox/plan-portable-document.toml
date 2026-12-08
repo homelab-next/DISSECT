@@ -24,7 +24,6 @@ record = "the object names"
 [[inspect]]
 text = "Record the page count."
 record = "the page count"
-action_effect = "changes"
 
 [[study]]
 text = "Read the visible text and note any address it shows."

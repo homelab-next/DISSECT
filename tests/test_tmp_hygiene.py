@@ -7,8 +7,6 @@ import unittest
 
 from .support import REPO, tmp
 
-# the contract test is the family's file, copied unchanged; its own context manager removes what it makes
-FAMILY_FILES = ("test_contract.py",)
 FORBIDDEN = {"mkdtemp", "mkstemp", "TemporaryDirectory", "NamedTemporaryFile", "gettempdir", "mktemp", "rmtree"}
 TEMP_PLACE = r"^(/tmp|/dev/shm|/var/tmp)\b"
 SLICE = ("tests.test_act", "tests.test_intake", "tests.test_cli_read", "tests.test_scenarios", "tests.test_snapshot", "tests.test_context",
@@ -19,7 +17,7 @@ class Hygiene(unittest.TestCase):
     def test_no_test_makes_or_removes_a_folder_except_through_the_helper(self):
         """Only tests/support.py imports tempfile or calls what makes or removes a folder, and no test module names a temporary place."""
         for path in sorted((REPO / "tests").glob("*.py")):
-            if path.name in FAMILY_FILES or path.name == "support.py":
+            if path.name == "support.py":
                 continue
             tree = ast.parse(path.read_text(encoding="utf-8"))
             with self.subTest(path.name):
