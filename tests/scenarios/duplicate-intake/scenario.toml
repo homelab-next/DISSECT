@@ -1,0 +1,18 @@
+title = "The same plan version twice is stored once and named the second time (exit 1 when nothing new is stored); a new version supersedes the first"
+
+[[step]]
+run = ["add", "@plan.toml", "--date", "2026-01-02"]
+exit = 0
+
+[[step]]
+run = ["add", "@plan.toml", "--date", "2026-01-03"]
+exit = 1
+contains = ["already stored"]
+
+[[step]]
+run = ["add", "@plan-v2.toml", "@plan.toml", "--date", "2026-01-04"]
+exit = 3
+
+[expect.states]
+"fk.dup@1" = "superseded"
+"fk.dup@2" = "draft"

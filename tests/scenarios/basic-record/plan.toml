@@ -1,0 +1,6 @@
+schema = "dissect-plan/1"
+id = "fk.script"
+title = "Script"
+summary = "Invented."
+[[identify]]
+text = "Note the file type from its header."

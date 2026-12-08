@@ -1,0 +1,8 @@
+schema = "dissect-record/1"
+by = "A. Analyst"
+
+[[indicators]]
+type = "domain"
+value = "host[.]example[.]org"
+found_in = "the text"
+confidence = "low"

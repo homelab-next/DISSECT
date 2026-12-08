@@ -1,0 +1,13 @@
+title = "Good files beside a file that is not TOML or JSON, a table of another schema and a decision file: the good ones are stored, each other is named by reason, exit 3"
+
+[[step]]
+run = ["add", "@a-label.toml", "@b-broken.toml", "@c-other.json", "@d-decision.json", "--date", "2026-01-02"]
+exit = 3
+notes = ["file 2 (b-broken.toml) is not valid TOML or JSON", "file 4 (d-decision.json) does not say a schema this command adds"]
+
+[[step]]
+run = ["add", "@b-broken.toml", "--date", "2026-01-02"]
+exit = 2
+
+[expect.states]
+"fam.exampleware@1" = "draft"

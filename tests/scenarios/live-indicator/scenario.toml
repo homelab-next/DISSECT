@@ -1,0 +1,19 @@
+title = "A stored value that still looks live (a person edited the file): every output defangs it again, and the stored file is left as it was"
+
+[[step]]
+run = ["add", "@record.toml", "--date", "2026-01-02"]
+exit = 0
+
+[[step]]
+edit = { file = "records/ANL-0001.json", old = "host[.]example[.]org", new = "host.example.org" }
+
+[[step]]
+run = ["get", "ANL-0001"]
+exit = 3
+contains = ["host[.]example[.]org"]
+absent = ["host.example.org"]
+
+[[step]]
+run = ["export", "--for", "publish"]
+exit = 3
+absent = ["host.example.org"]

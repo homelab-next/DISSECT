@@ -1,0 +1,32 @@
+schema = "dissect-record/1"
+plan_ref = "fk.script@1"
+by = "A. Analyst"
+
+[sample]
+sha256 = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+size = 10
+file_kind = "fk.script"
+
+[[indicators]]
+type = "url"
+value = "@H@s://Host.Example.org/a.b"
+found_in = "the text"
+confidence = "high"
+
+[[indicators]]
+type = "address"
+value = "198.51.100.9"
+found_in = "the text"
+confidence = "low"
+
+[[indicators]]
+type = "email"
+value = "ops@A@example.org"
+found_in = "the text"
+confidence = "low"
+
+[classification]
+labels = ["cap.network-beacon"]
+techniques = ["T1071"]
+confidence = "low"
+would_change = "Nothing yet."

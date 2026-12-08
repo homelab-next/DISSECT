@@ -1,0 +1,20 @@
+title = "Add a plan with a step that takes something apart and has no stop condition, see the gap, accept the plan, see it accepted-stated"
+as_of = "2026-12-01"
+
+[[step]]
+run = ["add", "@plan.toml", "--date", "2026-01-02"]
+exit = 0
+contains = ["fk.macro-free@1"]
+
+[[step]]
+run = ["gaps"]
+exit = 0
+contains = ["step in section deconstruct has no stop condition", "plan section handling has no step"]
+
+[[step]]
+run = ["accept", "fk.macro-free", "--by", "A. Lead", "--date", "2026-01-03"]
+exit = 0
+notes = ["stated: this decision is a claim written in a file"]
+
+[expect.states]
+"fk.macro-free@1" = "accepted-stated"

@@ -1,0 +1,27 @@
+title = "Add a plan, a label and a record whose indicators look live; every one is stored and shown defanged; export prints them defanged"
+as_of = "2026-12-01"
+
+[[step]]
+run = ["add", "@plan.toml", "@label.toml", "@record.toml", "--date", "2026-01-02"]
+exit = 0
+contains = ["ANL-0001"]
+
+[[step]]
+run = ["get", "ANL-0001", "--section", "indicators"]
+exit = 0
+contains = ["hxxps://Host[.]Example[.]org/a[.]b", "198[.]51[.]100[.]9", "ops[@]example[.]org"]
+absent = ["@H@", "198.51.100.9"]
+
+[[step]]
+run = ["get", "ANL-0001", "--section", "gaps"]
+exit = 0
+contains = ["indicator 1 was defanged at intake", "indicator 2 was defanged at intake", "indicator 3 was defanged at intake"]
+
+[[step]]
+run = ["export", "--for", "detect"]
+exit = 0
+notes = ["for detect these are leads for rule requests, never rules"]
+contains = ["draft"]
+
+[expect.states]
+"ANL-0001" = "draft"

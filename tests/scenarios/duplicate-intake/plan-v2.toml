@@ -1,0 +1,6 @@
+schema = "dissect-plan/1"
+id = "fk.dup"
+version = 2
+title = "T two"
+summary = "S"
+replaces = "fk.dup@1"

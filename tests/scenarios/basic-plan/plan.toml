@@ -1,0 +1,10 @@
+schema = "dissect-plan/1"
+id = "fk.macro-free"
+title = "A document without macros"
+summary = "Invented."
+
+[[identify]]
+text = "Note the file type from its header."
+
+[[deconstruct]]
+text = "List embedded items by hash."

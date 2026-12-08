@@ -1,0 +1,23 @@
+title = "A model drafts a record: it is suggested and counts for nothing; a person accepts it and it is a stated claim, still marked as a model's"
+
+[[step]]
+run = ["add", "@record.toml", "--date", "2026-01-02"]
+exit = 0
+
+[[step]]
+run = ["export", "--for", "hunt"]
+exit = 0
+contains = ["suggested"]
+notes = ["suggested: a record drafted by a model counts for nothing until a person accepts it"]
+
+[[step]]
+run = ["accept", "ANL-0001", "--by", "A. Lead", "--date", "2026-01-03"]
+exit = 0
+
+[[step]]
+run = ["export", "--for", "hunt"]
+exit = 0
+contains = ["stated"]
+
+[expect.states]
+"ANL-0001" = "accepted-stated"

@@ -1,0 +1,8 @@
+schema = "dissect-record/1"
+by = "A model draft"
+by_model = true
+
+[sample]
+sha256 = "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff"
+size = 4
+file_kind = "fk.script"

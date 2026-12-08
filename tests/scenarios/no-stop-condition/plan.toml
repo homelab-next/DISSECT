@@ -1,0 +1,13 @@
+schema = "dissect-plan/1"
+id = "fk.thin"
+summary = "Invented."
+
+[[identify]]
+text = "Note the file type from its header."
+
+[[inspect]]
+text = "Look at the header."
+action_effect = "changes"
+
+[[extract]]
+text = "Copy each embedded item's hash."

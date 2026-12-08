@@ -1,0 +1,23 @@
+title = "Accept a record, then a person edits the stored record: the decision is stale and counts for nothing, said in a note, exit 3"
+
+[[step]]
+run = ["add", "@record.toml", "--date", "2026-01-02"]
+exit = 0
+
+[[step]]
+run = ["accept", "ANL-0001", "--by", "A. Lead", "--date", "2026-01-03"]
+exit = 0
+
+[[step]]
+edit = { file = "records/ANL-0001.json", old = "A. Analyst", new = "Another Analyst" }
+
+[[step]]
+run = ["get", "ANL-0001"]
+exit = 3
+notes = ["stale: the decision was written against a different version of the record"]
+
+[expect.states]
+"ANL-0001" = "draft"
+
+[expect.standing]
+"DEC-0001" = "stale"

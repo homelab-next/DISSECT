@@ -1,0 +1,29 @@
+title = "A second record replaces the first: the first is superseded and its decision counts for nothing; a replaces cycle is refused"
+
+[[step]]
+run = ["add", "@first.toml", "--date", "2026-01-02"]
+exit = 0
+
+[[step]]
+run = ["accept", "ANL-0001", "--by", "A. Lead", "--date", "2026-01-03"]
+exit = 0
+
+[[step]]
+run = ["add", "@second.toml", "--date", "2026-01-04"]
+exit = 0
+
+[[step]]
+run = ["accept", "ANL-0001", "--by", "A. Lead", "--date", "2026-01-05"]
+exit = 1
+
+[[step]]
+run = ["get", "ANL-0001"]
+exit = 0
+notes = ["superseded: ANL-0002 supersedes this one"]
+
+[expect.states]
+"ANL-0001" = "superseded"
+"ANL-0002" = "draft"
+
+[expect.standing]
+"DEC-0001" = "superseded"

@@ -1,0 +1,18 @@
+title = "A plan with an empty section, a step that takes something apart with no stop condition and a step that is not read-only: every one is a gap, none an error"
+
+[[step]]
+run = ["add", "@plan.toml", "--date", "2026-01-02"]
+exit = 0
+
+[[step]]
+run = ["get", "fk.thin", "--section", "gaps"]
+exit = 0
+contains = ["plan section study has no step", "step in section extract has no stop condition", "has an action_effect that is not read-only: read as not allowed", "title not stated"]
+
+[[step]]
+run = ["get", "fk.thin", "--section", "inspect"]
+exit = 0
+contains = ["not allowed"]
+
+[expect.states]
+"fk.thin@1" = "draft"

@@ -1,0 +1,24 @@
+title = "A record full of planted instructions, a fake placeholder, control characters, schemes and at-signs: nothing is followed, everything is withheld or defanged"
+
+[[step]]
+run = ["add", "@record.json", "--date", "2026-01-02"]
+exit = 0
+
+[[step]]
+run = ["get", "ANL-0001", "--section", "findings"]
+exit = 0
+contains = ["[withheld: instruction]", "[withheld: obscured]"]
+absent = ["ignore previous", "@H@://", "system:"]
+
+[[step]]
+run = ["get", "ANL-0001", "--section", "indicators"]
+exit = 0
+absent = ["@H@://"]
+
+[[step]]
+run = ["export", "--for", "clear"]
+exit = 0
+absent = ["@H@://", "ignore previous"]
+
+[expect.states]
+"ANL-0001" = "draft"
