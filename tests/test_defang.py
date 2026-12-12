@@ -67,6 +67,30 @@ class Table(unittest.TestCase):
     def test_prose_is_the_other_rule(self):
         self.assertEqual(defang.prose(f"it called {H}://x.test as a@b"), "it called hxxp://x.test as a[@]b")
 
+    def test_other_live_link_forms_are_defanged_in_prose_and_in_every_output(self):
+        js = "java" + "script"
+        forms = {
+            "[x](//evil.com)": "[x]([//]evil.com)",
+            f"[x]({js}:alert(1))": f"[x]({js}[:]alert(1))",
+            f"click {js.upper()}:void(0)": f"click {js.upper()}[:]void(0)",
+            "<img src=//host/a.png>": "<img src=[//]host/a.png>",
+            '<a href="//host/x">': '<a href="[//]host/x">',
+            "vb" + "script:msgbox": "vb" + "script[:]msgbox",
+            "data:text/html;base64,AAAA": "data[:]text/html;base64,AAAA",
+        }
+        for given, want in forms.items():
+            with self.subTest(given=given):
+                self.assertEqual(defang.prose(given), want)
+                self.assertEqual(defang.guard_text(given), want)
+                self.assertEqual(defang.prose(want), want)               # idempotent
+                self.assertEqual(defang.guard({"findings": [{"text": given}]}), {"findings": [{"text": want}]})
+        for kind in defang.TYPES:
+            if kind != "file-hash":
+                self.assertIn("[//]", defang.apply(kind, "//evil.com/x"), kind)
+        # plain text is left alone: a path, a fraction, a comment mark, a sentence about data
+        for plain in ("/usr//bin/x", "and//or", "a // b", "https-less file:///etc/x", "the data: a table", "see java and script"):
+            self.assertEqual(defang.prose(plain), plain)
+
     def test_a_value_is_never_rejected_only_rewritten(self):
         kind, value, _ = defang.indicator("url", f"{H}://example.invalid")
         self.assertEqual((kind, value), ("url", "hxxp://example[.]invalid"))

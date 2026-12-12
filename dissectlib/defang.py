@@ -11,7 +11,8 @@ By indicator type:
                                   anything else is kept as type `text`
 
 The rule is idempotent: a value already defanged is unchanged. A value is never rejected for being live: it is rewritten.
-Every text an output holds goes through `guard` once more before it is printed (defence in depth). There is no function here, or
+The output is plain text, never markup: a markdown link `[x](//host)`, `javascript:` and `<img src=//host>` are made safe too
+(`[x]([//]host)`, `javascript[:]`, `<img src=[//]host>`). Every text an output holds goes through `guard` once more before it is printed (defence in depth). There is no function here, or
 anywhere in the package, that turns a defanged form back into a live one.
 
 One deliberate reading: the scheme is rewritten wherever `://` follows it, not only at the start of a network value, so that no
@@ -31,6 +32,10 @@ NETWORK = ("domain", "url", "address", "email")
 TYPES = ("domain", "url", "address", "email", "file-hash", "file-name", "path", "registry-key", "mutex", "text")
 _SCHEME = re.compile(r"(https?|ftp)(?=://)", re.IGNORECASE)
 _WRITTEN = {"http": "hxxp", "https": "hxxps", "ftp": "fxp"}
+# a link that needs no `://`: a script scheme or a data URL (`javascript:` is written `javascript[:]`) and a scheme-relative
+# `//host` (written `[//]host`; a `//` after a word, a `:` or a `/`, or before white space, is left alone)
+_ACTIVE = re.compile(r"(?i)\b(javascript|vbscript):|\b(data):(?=[a-z]+/[a-z])")
+_RELATIVE = re.compile(r"(?<![\w:/\[\\])//(?![/\s])")
 _DOT = re.compile(r"\[\.\]|\.")
 _AT = re.compile(r"\[@\]|@")
 _HEX = re.compile(r"(?:[0-9A-Fa-f]{32}|[0-9A-Fa-f]{40}|[0-9A-Fa-f]{64})")
@@ -47,6 +52,18 @@ def reading(value, keep_lines=False):
 
 def schemes(value):
     return _SCHEME.sub(lambda m: _WRITTEN[m.group(1).lower()], value)
+
+
+def links(value):
+    """`javascript:`, `vbscript:` and `data:type/subtype` have their colon written `[:]`; a scheme-relative `//host` has its
+    slashes written `[//]`. Only these marks are the defanged forms, so the rule is idempotent."""
+    value = _ACTIVE.sub(lambda m: (m.group(1) or m.group(2)) + "[:]", value)
+    return _RELATIVE.sub("[//]", value)
+
+
+def safe(value):
+    """The rule for text that is not a network value: schemes, script links, scheme-relative links and at-signs."""
+    return ats(links(schemes(value)))
 
 
 def ats(value):
@@ -67,8 +84,8 @@ def apply(kind, value):
         return value
     value = reading(value)
     if kind in NETWORK:
-        return dots(ats(schemes(value)))
-    return ats(schemes(value))
+        return dots(safe(value))
+    return safe(value)
 
 
 def indicator(kind, value):
@@ -76,13 +93,14 @@ def indicator(kind, value):
     if kind == "file-hash":
         if is_hex(value):
             return kind, value, False
-        return "text", ats(schemes(reading(value))), True
+        return "text", safe(reading(value)), True
     return kind, apply(kind, value), False
 
 
 def prose(value):
-    """A finding or a `where found` text: schemes and at-signs rewritten, dots kept."""
-    return ats(schemes(reading(value)))
+    """A finding or a `where found` text: schemes, script links, scheme-relative links and at-signs rewritten, dots kept. The
+    result is plain text: it is never markup, and nothing here makes a link of it (a `[x](//host)` is `[x]([//]host)`)."""
+    return safe(reading(value))
 
 
 def changed(kind, value):
@@ -90,7 +108,7 @@ def changed(kind, value):
 
 
 def _lines(value):
-    return "\n".join(ats(schemes(line)) for line in reading(value, keep_lines=True).split("\n"))
+    return "\n".join(safe(line) for line in reading(value, keep_lines=True).split("\n"))
 
 
 def guard_text(value):
@@ -98,7 +116,7 @@ def guard_text(value):
     an at-sign that only forms across a line end is made safe too, by joining the lines."""
     out = _lines(value)
     flat = reading(out)
-    if "\n" in out and ats(schemes(flat)) != flat:
+    if "\n" in out and safe(flat) != flat:
         out = _lines(out.replace("\n", " "))
     return out
 
