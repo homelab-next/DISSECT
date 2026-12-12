@@ -91,7 +91,8 @@ def names(root, sub=""):
     try:
         if not stat.S_ISDIR(os.lstat(folder).st_mode):
             return None
-        return sorted(n for n in os.listdir(folder) if isinstance(n, str))
+        with os.scandir(folder) as entries:
+            return sorted(e.name for e in entries if e.is_dir(follow_symlinks=False) or e.is_file(follow_symlinks=False))
     except (OSError, ValueError):
         return None
 
