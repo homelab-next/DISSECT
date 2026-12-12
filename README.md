@@ -12,6 +12,9 @@ Not built: authenticated decisions (the host's work, so `approved` and `rejected
 
 Every command takes `--json` (print the `library-answer/1` document), `--data DIR` (a data folder of stored records; without it the invented examples shipped in `dissectlib/data/examples` are read, and a command that writes only says what it would do; with it the folder must already exist) and `--context DIR` (the private folder, else `FAMILY_PRIVATE_DIR`).
 
+From a checkout there is nothing to install: `dissect` is the launcher `./dissect` in the top folder (put that folder on `PATH`, or run
+`./dissect` or `python3 -m dissectlib` in its place). Run the commands below from the top folder, since some name a path in it.
+
 ```sh
 dissect describe --json
 dissect list

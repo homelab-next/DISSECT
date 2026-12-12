@@ -1,0 +1,10 @@
+#!/usr/bin/env python3
+"""The `dissect` command from a checkout: `./dissect list`, or put this folder on PATH. Same as `python3 -m dissectlib`."""
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+
+from dissectlib.cli import main  # noqa: E402
+
+raise SystemExit(main())

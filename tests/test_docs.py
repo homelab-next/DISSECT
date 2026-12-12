@@ -26,6 +26,27 @@ class Readme(unittest.TestCase):
                 self.assertEqual(code, want, err)
                 self.assertNotIn("Traceback", out + err)
 
+    def test_every_command_runs_as_written_from_a_checkout(self):
+        """The README writes `dissect ...`: with the checkout on PATH, as a fresh process in the checkout, each one runs."""
+        import os
+        import subprocess
+        import sys
+        self.assertTrue(os.access(REPO / "dissect", os.X_OK), "the dissect launcher must be executable")
+        env = {**os.environ, "PATH": f"{REPO}{os.pathsep}{os.environ['PATH']}", "PYTHONDONTWRITEBYTECODE": "1"}
+        found = list(commands())
+        self.assertGreaterEqual(len(found), 15)
+        for argv, want in found:
+            with self.subTest(argv=argv):
+                done = subprocess.run(["dissect", *argv], cwd=REPO, env=env, capture_output=True, text=True, timeout=120)
+                self.assertEqual(done.returncode, want, done.stderr)
+                self.assertNotIn("Traceback", done.stdout + done.stderr)
+        self.assertEqual(subprocess.run([sys.executable, "-c", "import dissectlib.mcp"], cwd=REPO, env=env).returncode, 0)
+
+    def test_the_readme_says_how_to_run_dissect_from_a_checkout(self):
+        text = " ".join((REPO / "README.md").read_text(encoding="utf-8").split())
+        self.assertIn("./dissect", text)
+        self.assertIn("python3 -m dissectlib", text)
+
     def test_the_readme_holds_no_machine_path_or_address(self):
         text = (REPO / "README.md").read_text(encoding="utf-8")
         for pattern in ("/" + "home" + "/", "/" + "Users" + "/", "/dev" + "/shm", r"\b\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\b"):
