@@ -80,3 +80,6 @@ DISSECT records static file analysis for the family and hands findings on as lea
 - `docs/testing.md`: the tests, including those that prove a sample is never touched
 
 Tests: `python3 -m unittest discover -t . -s tests`
+
+Before a push: `tools/check` (the privacy scan, the copies, the suite).
+Pre-push hook: `tools/install-prepush-hook.sh`.
