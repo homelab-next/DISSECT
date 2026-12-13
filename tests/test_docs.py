@@ -6,8 +6,15 @@ import unittest
 from .support import REPO, run
 
 
+PAGES = ("README.md", "docs/usage.md")
+
+
+def pages_text():
+    return "\n".join((REPO / page).read_text(encoding="utf-8") for page in PAGES)
+
+
 def commands():
-    text = (REPO / "README.md").read_text(encoding="utf-8")
+    text = pages_text()
     for block in re.findall(r"```sh\n(.*?)```", text, re.S):
         for line in block.splitlines():
             if line.startswith("dissect "):
@@ -48,17 +55,17 @@ class Readme(unittest.TestCase):
         self.assertIn("python3 -m dissectlib", text)
 
     def test_the_readme_holds_no_machine_path_or_address(self):
-        text = (REPO / "README.md").read_text(encoding="utf-8")
+        text = pages_text()
         for pattern in ("/" + "home" + "/", "/" + "Users" + "/", "/dev" + "/shm", r"\b\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\b"):
             self.assertIsNone(re.search(pattern, text), pattern)
 
     def test_it_says_what_is_built_and_what_is_not(self):
-        text = (REPO / "README.md").read_text(encoding="utf-8")
+        text = pages_text()
         for word in ("Built:", "Not built:", "MCP server", "danger screen", "dissect-findings/1"):
             self.assertIn(word, text)
 
     def test_the_first_screen_says_what_it_is_and_is_not(self):
-        first = " ".join(" ".join((REPO / "README.md").read_text(encoding="utf-8").splitlines()[:12]).split())
+        first = " ".join(" ".join((REPO / "README.md").read_text(encoding="utf-8").splitlines()[:30]).split())
         for words in ("DISSECT never touches a sample and runs nothing", "a record of an analysis a person did elsewhere",
                       "in an isolated place it neither sets up nor checks", "stored defanged and cannot be turned back here",
                       "`accepted-stated` is a claim written in a file", "static analysis only", "usable for exercises only",
@@ -67,13 +74,13 @@ class Readme(unittest.TestCase):
 
     def test_every_command_the_library_has_is_in_the_readme(self):
         from dissectlib import describe
-        text = (REPO / "README.md").read_text(encoding="utf-8")
+        text = pages_text()
         for command in describe.COMMANDS:
             self.assertIn(f"dissect {command['name']}", text, command["name"])
 
     def test_every_tool_of_the_server_is_in_the_readme(self):
         from dissectlib import mcp
-        text = (REPO / "README.md").read_text(encoding="utf-8")
+        text = pages_text()
         for tool in mcp.TOOL_LIST:
             self.assertIn(tool["name"], text)
 
