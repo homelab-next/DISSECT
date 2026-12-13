@@ -18,7 +18,7 @@ KIND_WORDS = ("plan", "label", "record", "decision")
 
 def _token(value, name):
     if not isinstance(value, str) or not text.TOKEN.fullmatch(value):
-        raise Refusal("bad-input", f"{name} must be a plain token: letters, digits and . _ : @ - (at most 100)")
+        raise Refusal("bad-input", f"{name} must be a plain token: letters, digits, the at sign and . _ : - (at most 100); an ID that a text listing shows with a bracketed at sign is typed with the plain one")
     return value
 
 
