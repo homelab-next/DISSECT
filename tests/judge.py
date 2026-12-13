@@ -27,6 +27,8 @@ def _stored_gap_notes(folder):
         if base is None or not base.is_dir():
             continue
         for path in sorted(base.iterdir()):
+            if path.suffix != ".json":      # the library names its files *.json and never reads another: neither does the judge
+                continue
             try:
                 rec = json.loads(path.read_text(encoding="utf-8"))
             except (OSError, ValueError):
